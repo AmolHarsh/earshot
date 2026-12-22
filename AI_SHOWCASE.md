@@ -38,7 +38,7 @@ A small Chrome driver ([scripts/lib/chrome.mjs](scripts/lib/chrome.mjs)) plays t
 | Who | Did what |
 |---|---|
 | **Junie** (JetBrains) | Separate pieces with a clear finish line, each from a written brief |
-| **WebStorm** (JetBrains) | The project's home: shared run configurations for the game, the booth build and the tests |
+| **WebStorm** (JetBrains) | Code inspections over the source, tests and scripts. They found an unused method, three fields that should be read-only and a package missing from `package.json`, all now fixed. Run configurations for the game, the booth build and the tests are in `.idea` |
 | **A general AI coding agent** | The core game, the test tools above, and the briefs and checks for Junie's work |
 
 Every Junie job has three things in this repo: the [brief](.junie/tasks), the [project rules](.junie/guidelines.md) it had to follow, and the [full log](docs/junie-logs) of what it did.

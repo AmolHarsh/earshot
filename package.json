@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "esbuild": "^0.25.12",
     "jsdom": "^25.0.1",
     "typescript": "^5.9.3",
     "vite": "^6.4.6",

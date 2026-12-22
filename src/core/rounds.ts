@@ -81,7 +81,7 @@ export class CheckRound extends Base {
   last: Extract<RoundEvent, { type: 'check' }> | null = null;
   private mirrored = 0;
 
-  private side: number;
+  private readonly side: number;
 
   constructor(now: number, private rng: Rng, aim = 0) {
     super();
@@ -161,7 +161,7 @@ export class ShotRound extends Base {
   phase: 'gap' | 'listen' | 'reveal' = 'gap';
   phaseAt: number;
   last: Shot | null = null;
-  private order: number[];
+  private readonly order: number[];
   private cfg: typeof LOCATE | typeof FILTER;
 
   constructor(readonly kind: 'locate' | 'filter', now: number, private rng: Rng, private extraMs = 0) {
@@ -242,7 +242,6 @@ export class SurviveRound extends Base {
 
   constructor(readonly startedAt: number, private rng: Rng, private extraMs = 0) { super(); this.nextSpawnAt = startedAt + 300; }
 
-  progress(now: number) { return clamp((now - this.startedAt) / SURVIVE.ms, 0, 1); }
   timeLeftMs(now: number) { return Math.max(0, SURVIVE.ms - (now - this.startedAt)); }
   ready(now: number) { return now - this.lastFireAt >= SURVIVE.cooldownMs; }
 

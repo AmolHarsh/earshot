@@ -81,7 +81,7 @@ TypeScript, WebGL, canvas and Web Audio. No game engine, no libraries at run tim
 
 ### Tools
 
-- **WebStorm**: the project's run configurations are in `.idea/runConfigurations`.
+- **WebStorm**: its code inspections checked the source, tests and scripts, and what they found is fixed. Run configurations for the game, the booth build and the tests are in `.idea/runConfigurations`.
 - **Junie**, JetBrains' coding agent: builds separate pieces from written briefs. The briefs are in [`.junie/tasks`](.junie/tasks), its rules in [`.junie/guidelines.md`](.junie/guidelines.md) and its full logs in [`docs/junie-logs`](docs/junie-logs).
 - The core game was built with a general AI coding agent, which also drafted Junie's briefs and checked its work.
 

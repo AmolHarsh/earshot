@@ -79,7 +79,7 @@ void main(){
 
 /** The world the player looks at: a storm cloud, and the moonlit landing deck behind it. Drawn by one shader, no image files. */
 export class Storm {
-  private gl: WebGLRenderingContext | null;
+  private readonly gl: WebGLRenderingContext | null;
   private u: Record<string, WebGLUniformLocation | null> = {};
   private tex: WebGLTexture | null = null;
   private quality = 1;
