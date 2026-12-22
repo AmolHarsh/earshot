@@ -15,7 +15,7 @@ Take away the player's eyes and give them to the crowd. The player hears footste
 | Sound turns with your aim | In a [2019 study](https://doi.org/10.1038/s41598-019-54811-w), people whose sound moved as they turned improved most at placing virtual sounds. It also means a sound you look at is equally loud in both ears, which anyone can understand. |
 | Every shot shows the answer | You learn from the gap between where you pointed and where it was. The lightning makes that the best moment of the game, not a statistic. |
 | Walkers only appear in the front half | Front and back are easy to mix up on headphones. Leaving out the back keeps every answer fair. |
-| See first, then hear | The warm-up shows a walker while you hear it, then takes the picture away. It came from our first real player (below). |
+| See first, then hear | The warm-up shows a walker while you hear it, then takes the picture away. It came from my own first try (below). |
 | The first answer in the fog is a headset check | It finds a swapped headset, the one mistake that would ruin the whole run. |
 | One headline number, in degrees | "My ears miss by 6°" is easy to say and easy to beat. |
 | A caller mode | Halls are loud, and not everyone can hear the footsteps. With a friend calling the hour, the same game becomes a test of clear communication. |
@@ -24,7 +24,7 @@ Take away the player's eyes and give them to the crowd. The player hears footste
 
 ## What the first player changed
 
-The first person to play said the first try was confusing and the second went much better. The scores agreed:
+I was the first person to play it. My first try was confusing and my second went much better. The scores agreed:
 
 | | First try | Second try |
 |---|---|---|

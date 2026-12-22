@@ -83,7 +83,7 @@ TypeScript, WebGL, canvas and Web Audio. No game engine, no libraries at run tim
 
 - **WebStorm**: the project's run configurations are in `.idea/runConfigurations`.
 - **Junie**, JetBrains' coding agent: builds separate pieces from written briefs. The briefs are in [`.junie/tasks`](.junie/tasks), its rules in [`.junie/guidelines.md`](.junie/guidelines.md) and its full logs in [`docs/junie-logs`](docs/junie-logs).
-- **Claude Code** wrote the core game, and the briefs and reviews for Junie.
+- The core game was built with a general AI coding agent, which also drafted Junie's briefs and checked its work.
 
 How AI that can't hear built a game about hearing: [AI_SHOWCASE.md](AI_SHOWCASE.md). Design decisions: [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
 

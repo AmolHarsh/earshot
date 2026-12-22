@@ -6,7 +6,6 @@ dist/
 .idea/workspace.xml
 .idea/usage.statistics.xml
 .idea/shelf/
-.claude/
 
 # Junie run logs are kept as evidence of how the project was built
 !docs/junie-logs/*.log
