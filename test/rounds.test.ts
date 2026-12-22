@@ -1,0 +1,135 @@
+import { ARC, CHECK, FILTER, LOCATE, SURVIVE } from '../src/config';
+import { makeRng } from '../src/core/math';
+import { CheckRound, farFrom, hearingStats, planAngles, ShotRound, SurviveRound, type Shot } from '../src/core/rounds';
+import { HALF_FOV } from '../src/render/storm';
+import { clockCall, shotPoints } from '../src/core/scoring';
+
+/** Advance a round in 60 Hz steps until `until` says stop. */
+function run(r: { update(n: number): void }, from: number, until: (t: number) => boolean, max = 60_000) { let t = from; while (t < from + max && !until(t)) { t += 1000 / 60; r.update(t); } return t; }
+
+/** Face the first walker, click, and wait for the fog. */
+function meet(c: CheckRound) { let t = run(c, 0, (x) => x > 600); c.aim(c.sources[0].az); c.fire(t); t = run(c, t, () => c.phase === 'listen'); return run(c, t, (x) => x > t + 1000); }
+
+describe('Warm-up and headset check', () => {
+  it('starts with a walker in view, and waits until the player faces it', () => {
+    for (const aim of [-80, -20, 0, 45, 90]) for (let seed = 1; seed < 6; seed++) {
+      const c = new CheckRound(0, makeRng(seed), aim), az = c.sources[0].az;
+      expect(Math.abs(az - aim)).toBeLessThan(HALF_FOV);
+      expect(Math.abs(az)).toBeLessThanOrEqual(ARC);
+      const t = run(c, 0, (x) => x > 600);
+      c.fire(t);
+      expect([c.phase, c.early]).toEqual(['meet', 1]);
+      c.aim(az + 4); c.fire(t + 50);
+      expect([c.phase, c.met]).toEqual(['fog', true]);
+    }
+  });
+  it('then hides the next walker on the other side', () => {
+    const c = new CheckRound(0, makeRng(1)), first = c.sources[0].az;
+    meet(c);
+    expect(Math.sign(c.sources[0].az)).toBe(-Math.sign(first));
+  });
+  it('passes when the player points at the footsteps', () => {
+    const c = new CheckRound(0, makeRng(1));
+    const t = meet(c);
+    c.aim(c.sources[0].az + 8); c.fire(t);
+    expect(c.last?.result).toBe('pass');
+    run(c, t, () => c.done);
+    expect(c.done).toBe(true);
+  });
+  it('spots a headset worn backwards: two answers on the mirror image', () => {
+    const c = new CheckRound(0, makeRng(2));
+    let t = meet(c);
+    const first = c.sources[0].az;
+    c.aim(-first); c.fire(t);
+    expect(c.last?.result).toBe('retry');
+    t = run(c, t, () => c.phase === 'listen'); t = run(c, t, (x) => x > t + 1000);
+    expect(Math.sign(c.sources[0].az)).toBe(-Math.sign(first));
+    c.aim(-c.sources[0].az); c.fire(t);
+    expect(c.last?.result).toBe('flipped');
+  });
+  it('never blocks the line: it moves on if nobody answers', () => {
+    const c = new CheckRound(0, makeRng(3));
+    expect(run(c, 0, () => c.done)).toBeLessThan(CHECK.meetMs + CHECK.fogMs + CHECK.giveUpMs + CHECK.showMs + 200);
+  });
+});
+
+describe('Find them and Ignore the bell', () => {
+  it('scores the gap between the shot and the walker, and reports where both were', () => {
+    const r = new ShotRound('locate', 0, makeRng(4));
+    const t = run(r, 0, (x) => x > 1800);
+    r.aim(r.target!.az - 7); r.fire(t);
+    expect(r.last).toMatchObject({ timedOut: false, fooled: false });
+    expect(r.last!.error).toBeCloseTo(-7);
+    expect(r.points).toBe(shotPoints(-7, r.last!.ms));
+  });
+  it('gives nothing for a shot nowhere near, or for running out of time', () => {
+    const r = new ShotRound('locate', 0, makeRng(5));
+    const t = run(r, 0, () => r.phase === 'reveal');
+    expect(r.last!.timedOut).toBe(true);
+    expect(t).toBeLessThan(LOCATE.gapMs + LOCATE.limitMs + 50);
+    expect(shotPoints(60, 500)).toBe(0);
+  });
+  it('knows when the bell fooled the player', () => {
+    const r = new ShotRound('filter', 0, makeRng(6));
+    const t = run(r, 0, (x) => x > 1500);
+    r.aim(r.sources.find((s) => s.kind === 'bell')!.az); r.fire(t);
+    expect(r.last!.fooled).toBe(true);
+  });
+  it('keeps every bell well away from the walker, so the answer is never ambiguous', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const r = new ShotRound('filter', 0, makeRng(seed));
+      let t = 0;
+      while (!r.done) {
+        t = run(r, t, () => r.phase === 'listen');
+        for (const b of r.sources.filter((s) => s.kind === 'bell')) expect(Math.abs(b.az - r.target!.az)).toBeGreaterThanOrEqual(FILTER.bellGapDeg - 8);
+        r.aim(0); r.fire(t + 300); t = run(r, t + 300, () => r.phase !== 'reveal' || r.done);
+      }
+    }
+  });
+  it('plans fair directions: both sides every time, always inside the arc, always switching', () => {
+    for (let seed = 0; seed < 300; seed++) {
+      const a = planAngles(4, makeRng(seed));
+      expect(a.filter((x) => x < 0)).toHaveLength(2);
+      for (let i = 0; i < a.length; i++) { expect(Math.abs(a[i])).toBeLessThanOrEqual(ARC); if (i) expect(Math.sign(a[i])).not.toBe(Math.sign(a[i - 1])); }
+    }
+  });
+});
+
+describe('They’re coming', () => {
+  it('stops the closest walker when two are in the crosshair', () => {
+    const r = new SurviveRound(0, makeRng(8));
+    const t = run(r, 0, () => r.sources.length >= 2);
+    const [a, b] = r.sources; b.az0 = a.az0; b.drift = a.drift = 0; a.az = b.az = a.az0;
+    const near = a.dist < b.dist ? a : b;
+    r.aim(near.az); r.fire(t);
+    expect(r.hits).toBe(1);
+    expect(r.sources).not.toContain(near);
+  });
+  it('costs points when someone reaches the player, and always ends on time', () => {
+    const r = new SurviveRound(0, makeRng(9));
+    const t = run(r, 0, () => r.done);
+    expect(r.tags).toBeGreaterThan(4);
+    expect(r.points).toBeLessThan(0);
+    expect(t).toBeLessThan(SURVIVE.ms + 50);
+    expect(r.sources).toHaveLength(0);
+  });
+  it('has a short recharge, so clicking wildly does not work', () => {
+    const r = new SurviveRound(0, makeRng(10));
+    const t = run(r, 0, () => r.sources.length > 0);
+    r.aim(r.sources[0].az > 0 ? -90 : 90);
+    for (let i = 0; i < 20; i++) r.fire(t + i * 20);
+    expect(r.fired).toBe(1);
+  });
+});
+
+describe('Hearing stats', () => {
+  const s = (az: number, error: number, extra: Partial<Shot> = {}): Shot => ({ round: 'locate', az, aim: az + error, error, ms: 2000, points: 0, timedOut: false, fooled: false, ...extra });
+  it('separates left from right, finds the bias, and ignores shots never taken', () => {
+    const h = hearingStats([s(-40, -10), s(-20, -6), s(30, -2), s(60, 80, { timedOut: true })]);
+    expect(h.avgError).toBeCloseTo(6); expect(h.bias).toBeCloseTo(-6);
+    expect(h.leftError).toBeCloseTo(8); expect(h.rightError).toBeCloseTo(2);
+    expect(h.timeouts).toBe(1); expect(h.bestError).toBe(2);
+  });
+  it('calls directions like a teammate', () => { expect([-90, -60, -30, 0, 31, 60, 90].map(clockCall)).toEqual(['9 o\'clock', '10 o\'clock', '11 o\'clock', '12 o\'clock', '1 o\'clock', '2 o\'clock', '3 o\'clock']); });
+  it('always finds a direction, even in a crowd', () => { expect(Math.abs(farFrom([-60, -30, 0, 30, 60], 40, makeRng(1)))).toBeLessThanOrEqual(ARC); });
+});

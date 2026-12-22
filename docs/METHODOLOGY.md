@@ -1,0 +1,49 @@
+# How Earshot was designed
+
+## The problem
+
+An event booth has three groups to please at once: the player, the people waiting, and the crew who run it all day. Most booth games serve the player and leave the queue looking at someone's back. And most esports skill games test the same thing: how fast you can click what you see.
+
+## The idea
+
+Take away the player's eyes and give them to the crowd. The player hears footsteps in 3D and has to point at them. The crowd sees the answer the whole time. That one change trains a skill aim trainers leave out, and turns the queue into an audience that knows more than the player does.
+
+## Decisions, and why
+
+| Decision | Why |
+|---|---|
+| Sound turns with your aim | In a [2019 study](https://doi.org/10.1038/s41598-019-54811-w), people whose sound moved as they turned improved most at placing virtual sounds. It also means a sound you look at is equally loud in both ears, which anyone can understand. |
+| Every shot shows the answer | You learn from the gap between where you pointed and where it was. The lightning makes that the best moment of the game, not a statistic. |
+| Walkers only appear in the front half | Front and back are easy to mix up on headphones. Leaving out the back keeps every answer fair. |
+| See first, then hear | The warm-up shows a walker while you hear it, then takes the picture away. It came from our first real player (below). |
+| The first answer in the fog is a headset check | It finds a swapped headset, the one mistake that would ruin the whole run. |
+| One headline number, in degrees | "My ears miss by 6°" is easy to say and easy to beat. |
+| A caller mode | Halls are loud, and not everyone can hear the footsteps. With a friend calling the hour, the same game becomes a test of clear communication. |
+| Speed only pays if you are accurate | Otherwise fast guessing beats listening. |
+| Directions are planned, not random | Every player gets two walkers on each side per round, always switching sides, so the leaderboard rewards hearing and not luck. |
+
+## What the first player changed
+
+The first person to play said the first try was confusing and the second went much better. The scores agreed:
+
+| | First try | Second try |
+|---|---|---|
+| Average miss | 20.8° | 6.1° |
+| Walkers stopped in the last round | 1 of 10 | 5 of 10 |
+| Points | 1,773 | 5,596 |
+
+At a booth most people only get one try, so the second try had to become the first. Four changes came out of it:
+
+- The game used to open in solid fog, where nothing shows that moving the mouse turns your head. Now you see the first walker, with a meter for each ear, before the fog closes.
+- "Turn until both ears sound the same" was only explained after a wrong answer. Now it is the first thing you learn.
+- You hear the bell before the round where you have to ignore it.
+- The first walkers in the last round come slower and are easier to hit. The last ones are faster and stricter than before.
+
+This is one person, not a study. It showed where to look, and more players will show whether it worked.
+
+## How it was checked
+
+- **Can you really hear the direction?** `npm run ears` renders the real 3D sound and measures the difference between the two ears, then has a player with no eyes find walkers from that alone.
+- **Is the scoring fair?** Pretend listeners from "first timer" to "pro" play whole runs in the tests, and each lands in the rank meant for them. Two of them are set from real runs; the faster two are still estimates.
+- **Does it reset cleanly?** The tests play 1,000 visitors in a row and check for a clean start each time.
+- **Is the player's screen honest?** While the fog is closed, the storm is drawn without any information about where walkers are, so there is nothing to spot.
