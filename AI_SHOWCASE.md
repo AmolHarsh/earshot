@@ -19,9 +19,11 @@ The first footstep sound let the bot get within 1.3° at worst. After changing t
 
 Balance is hard to judge without a crowd. So the tests include pretend listeners ([test/helpers.ts](test/helpers.ts)), from "first timer" to "pro". Each has its own hearing error, reaction time and habit of falling for the bell. They play whole runs through the real rules.
 
-They caught a real problem: good players were finishing the last round too easily. It now has more walkers, arriving faster.
+They caught a real problem: good players were finishing the last round too easily. It got more walkers, arriving faster.
 
 Then I played it myself, and the estimates turned out to be wrong. The pretend player with the same hearing accuracy as me stopped all ten walkers. I stopped five. Two of the pretend listeners are now set from my runs, the ranks were moved to match, and the opening was rebuilt ([what changed](docs/METHODOLOGY.md#what-the-first-player-changed)).
+
+The last round was still too hard for me after that. It now has at most two walkers at once, and its pace follows how the player is doing.
 
 Pretend players are good for finding mistakes. They do not replace people in headsets.
 

@@ -14,7 +14,7 @@ export function coachTip(r: RunResult): { title: string; tip: string } {
     const side = h.bias < 0 ? 'left' : 'right';
     return { title: `You aim ${Math.round(Math.abs(h.bias))}° too far ${side}`, tip: 'Keep turning until the steps sound the same in both ears. Then click.' };
   }
-  if (r.survive.tags >= 3) return { title: 'Loudest first', tip: 'The loudest, fastest steps are the closest. Deal with those before the quiet ones.' };
+  if (r.survive.tags >= 2) return { title: 'Loudest first', tip: 'The loudest, fastest steps are the closest. Deal with those before the quiet ones.' };
   if (h.avgError > 12) return { title: 'Swing past it, then back', tip: 'Sweep across the sound. The spot where it jumps from one ear to the other is the answer.' };
   if (h.avgMs > 3500) return { title: 'Accurate. Now go faster', tip: 'Your aim is good after two steps. You are waiting for four.' };
   return { title: 'Serious ears', tip: 'Next time, call the distance too. Loud and fast is close, soft and slow is far.' };

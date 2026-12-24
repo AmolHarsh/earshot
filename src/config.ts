@@ -36,18 +36,25 @@ export const FILTER = {
   bellGapDeg: 38,
 } as const;
 
+/**
+ * The last round follows the player. It starts calm, speeds up as walkers are stopped, and eases off when one gets through.
+ * Each pair below runs from the calm start to full pace.
+ */
 export const SURVIVE = {
   ms: 30_000,
   startDist: 14,
   tagDist: 1.3,
-  /** Time a walker needs to reach you, from the first wave to the last. */
-  walkMs: [9600, 5200] as const,
-  /** Time between walkers, from the first pair to the last. */
-  gapMs: [3900, 1300] as const,
+  /** Time a walker needs to reach you. */
+  walkMs: [12_000, 6000] as const,
+  /** Time between walkers. */
+  gapMs: [4000, 1300] as const,
   walkers: 10,
-  maxAtOnce: 4,
-  /** How close a shot has to be, in degrees. Forgiving for the first walker, strict for the last. */
-  hitDeg: [17, 10] as const,
+  /** How many can be out there together, once the first one has been dealt with. The first always comes alone. */
+  maxAtOnce: 2,
+  /** How many stops one walker getting through takes back from the pace. */
+  easeOff: 2,
+  /** How close a shot has to be, in degrees. */
+  hitDeg: [24, 13] as const,
   cooldownMs: 600,
 } as const;
 
@@ -64,7 +71,7 @@ export const SCORE = {
   surviveHit: 200,
   surviveAim: 150,
   surviveFar: 150,
-  tagPenalty: 200,
+  tagPenalty: 100,
 } as const;
 
 /** Hearing ranks, lowest to highest, by total score. */

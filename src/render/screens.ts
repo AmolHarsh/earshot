@@ -219,7 +219,7 @@ export function drawResults(f: Frame) {
   text(ctx, nt ? `${fmt(nt.min - r.total)} points to ${nt.name}` : 'The highest rank there is', 110, 534, 30, { weight: 600, color: C.dim });
   text(ctx, fmt(r.total), 110, 676, 92, { weight: 800 });
   text(ctx, pv.of ? `${ordinal(pv.rank)} of ${pv.of + 1} today` : 'First score of the day', 110, 726, 34, { weight: 600, color: C.cyan });
-  const rows: [string, string][] = [['Find them', `+${fmt(r.points.locate)}`], ['Ignore the bell', `+${fmt(r.points.filter)}`], [`Stopped ${r.survive.hits} of ${SURVIVE.walkers}`, `${r.points.survive < 0 ? '−' : '+'}${fmt(Math.abs(r.points.survive))}`]];
+  const rows: [string, string][] = [['Find them', `+${fmt(r.points.locate)}`], ['Ignore the bell', `+${fmt(r.points.filter)}`], [`Stopped ${r.survive.hits} of ${r.survive.hits + r.survive.tags}`, `${r.points.survive < 0 ? '−' : '+'}${fmt(Math.abs(r.points.survive))}`]];
   rows.forEach(([a, b], i) => { text(ctx, a, 110, 826 + i * 50, 32, { weight: 600, color: C.dim }); text(ctx, b, 560, 826 + i * 50, 32, { weight: 700, align: 'right' }); });
   // what the crowd saw
   hearingMap(ctx, 940, 640, 330, h.shots, smooth((age - 300) / 1800));

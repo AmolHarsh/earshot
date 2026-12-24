@@ -37,7 +37,9 @@ At a booth most people only get one try, so the second try had to become the fir
 - The game used to open in solid fog, where nothing shows that moving the mouse turns your head. Now you see the first walker, with a meter for each ear, before the fog closes.
 - "Turn until both ears sound the same" was only explained after a wrong answer. Now it is the first thing you learn.
 - You hear the bell before the round where you have to ignore it.
-- The first walkers in the last round come slower and are easier to hit. The last ones are faster and stricter than before.
+- The first walkers in the last round came slower and were easier to hit.
+
+That last change was not enough: when I came back to it, the last round was still too hard. It used to speed up on a fixed clock, even for someone already struggling. Now it follows the player. The first walker comes alone, there are never more than two at once, the pace rises as you stop them, and it eases off when one gets through.
 
 This is one person, not a study. It showed where to look, and more players will show whether it worked.
 

@@ -108,10 +108,32 @@ describe('They’re coming', () => {
   it('costs points when someone reaches the player, and always ends on time', () => {
     const r = new SurviveRound(0, makeRng(9));
     const t = run(r, 0, () => r.done);
-    expect(r.tags).toBeGreaterThan(4);
+    expect(r.tags).toBeGreaterThan(2);
     expect(r.points).toBeLessThan(0);
     expect(t).toBeLessThan(SURVIVE.ms + 50);
     expect(r.sources).toHaveLength(0);
+  });
+  it('sends the first walker alone, and never more than two together', () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const r = new SurviveRound(0, makeRng(seed));
+      let t = run(r, 0, () => r.tags === 1 || r.sources.length > 1);
+      expect(r.tags).toBe(1);
+      run(r, t, () => { expect(r.sources.length).toBeLessThanOrEqual(2); return r.done; });
+    }
+  });
+  it('speeds up for a player who keeps stopping walkers, and eases off when one gets through', () => {
+    const r = new SurviveRound(0, makeRng(11));
+    let t = 0;
+    const next = () => { t = run(r, t, () => r.sources.length > 0); return r.sources[0]; };
+    const stop = () => { const s = next(); r.aim(s.az); t += SURVIVE.cooldownMs; r.fire(t); return s; };
+    const first = stop();
+    for (let i = 0; i < 4; i++) stop();
+    const fifth = next(), pace = r.pace;
+    expect(r.hits).toBe(5);
+    expect(fifth.speed).toBeGreaterThan(first.speed);
+    expect(fifth.hitDeg!).toBeLessThan(first.hitDeg!);
+    run(r, t, () => r.tags === 1);
+    expect(r.pace).toBeLessThan(pace);
   });
   it('has a short recharge, so clicking wildly does not work', () => {
     const r = new SurviveRound(0, makeRng(10));

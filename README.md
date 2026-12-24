@@ -29,7 +29,7 @@ It also makes a better booth. In most booth games the crowd watches someone else
 1. **Warm-up.** First you see a walker and hear the steps change as you turn to face it. Then the fog closes and you find the next one by ear. That second answer is also a headset check: point at the mirror image twice and the game knows the headset is on backwards, and swaps the sides for you.
 2. **Find them.** One walker at a time. Look at the sound and click.
 3. **Ignore the bell.** You hear the bell once, then it joins the footsteps in the fog. Only footsteps count.
-4. **They're coming.** Thirty seconds, ten walkers, up to four at once. Loud and fast means close.
+4. **They're coming.** Thirty seconds, up to ten walkers, never more than two at once. It speeds up as you stop them and eases off when one gets through. Loud and fast means close.
 
 Then one number to tell your friends: **"my ears miss by 6°"**, a map of every shot, which ear is weaker, and one tip.
 

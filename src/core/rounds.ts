@@ -229,7 +229,7 @@ export class ShotRound extends Base {
   }
 }
 
-/** Survive: walkers close in from every side. Nearest first: the loudest steps are the ones about to reach you. */
+/** Survive: walkers close in from every side, at a pace set by how the player is doing. Nearest first: the loudest steps are the ones about to reach you. */
 export class SurviveRound extends Base {
   readonly kind = 'survive' as const;
   hits = 0;
@@ -245,8 +245,12 @@ export class SurviveRound extends Base {
   timeLeftMs(now: number) { return Math.max(0, SURVIVE.ms - (now - this.startedAt)); }
   ready(now: number) { return now - this.lastFireAt >= SURVIVE.cooldownMs; }
 
+  /** 0 is calm, 1 is full pace. Stopping walkers raises it, and one getting through lowers it. */
+  get pace() { return clamp((this.hits - this.tags * SURVIVE.easeOff) / (SURVIVE.walkers - 1), 0, 1); }
+  private get atOnce() { return this.hits + this.tags === 0 ? 1 : SURVIVE.maxAtOnce; }
+
   private spawn(now: number) {
-    const k = this.spawned / (SURVIVE.walkers - 1);
+    const k = this.pace;
     const walkMs = lerp(SURVIVE.walkMs[0], SURVIVE.walkMs[1], k) + this.extraMs;
     const az = farFrom([this.aimDeg, ...this.sources.map((s) => s.az)], 30, this.rng);
     this.sources.push(makeSource('walker', az, SURVIVE.startDist, now, this.rng, {
@@ -261,7 +265,7 @@ export class SurviveRound extends Base {
 
   update(now: number) {
     if (this.done) return;
-    const dtSpawn = now >= this.nextSpawnAt && this.sources.length < SURVIVE.maxAtOnce && this.spawned < SURVIVE.walkers;
+    const dtSpawn = now >= this.nextSpawnAt && this.sources.length < this.atOnce && this.spawned < SURVIVE.walkers;
     if (dtSpawn) this.spawn(now);
     for (let i = this.sources.length - 1; i >= 0; i--) {
       const s = this.sources[i];
