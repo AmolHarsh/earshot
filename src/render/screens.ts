@@ -130,20 +130,20 @@ function caption(ctx: CanvasRenderingContext2D, s: string, y = H - 84, px = 40, 
   text(ctx, s, W / 2, y, px, { align: 'center', weight: 600, color });
 }
 
-/** What to have ready, as three small moving pictures. */
+/** What to have ready: three small moving pictures, each with one plain sentence over two lines. */
 function needs(ctx: CanvasRenderingContext2D, now: number) {
   const cells: [typeof aimIcon, string, string][] = [
-    [headphonesIcon, 'Headphones on', 'Speakers won’t work'],
-    [moveIcon, 'Use a mouse', 'Trackpads are harder'],
-    [aimIcon, 'Turn, then click', 'Point at the footsteps'],
+    [headphonesIcon, 'Put your', 'headphones on'],
+    [moveIcon, 'Use a mouse,', 'not a trackpad'],
+    [aimIcon, 'Click where you', 'hear footsteps'],
   ];
   const w = 440, x0 = W / 2 - w * 1.5 - 20;
   cells.forEach(([icon, a, b], i) => {
     const x = x0 + i * (w + 20);
     panel(ctx, x, 496, w, 140, 26, 'rgba(4,8,20,0.62)');
     icon(ctx, x + 74, 566, 78, now);
-    text(ctx, a, x + 142, 560, 35, { weight: 800 });
-    text(ctx, b, x + 142, 600, 26, { weight: 600, color: C.dim });
+    text(ctx, a, x + 142, 556, 34, { weight: 700 });
+    text(ctx, b, x + 142, 599, 34, { weight: 700 });
   });
 }
 
@@ -153,16 +153,16 @@ export function drawAttract(f: Frame) {
   g.addColorStop(0, 'rgba(4,8,20,0.42)'); g.addColorStop(0.55, 'rgba(4,8,20,0.08)'); g.addColorStop(1, 'rgba(4,8,20,0.66)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   wordmark(ctx, W / 2, 330, 196, 'center');
-  text(ctx, 'The crowd can see. You can only hear.', W / 2, 424, 58, { align: 'center', weight: 600, shadow: true });
+  text(ctx, 'Find the people walking in the fog, just by listening', W / 2, 420, 50, { align: 'center', weight: 600, shadow: true });
   needs(ctx, now);
   const pulse = 1 + Math.sin(now / 420) * 0.012;
   ctx.save(); ctx.translate(W / 2, 742); ctx.scale(pulse, pulse); ctx.translate(-W / 2, -742);
-  button(ctx, hits, 'solo', 'Click to play', W / 2 - 360, 682, 720, 120, { primary: true, px: 50 });
+  button(ctx, hits, 'solo', 'Play', W / 2 - 360, 682, 720, 120, { primary: true, px: 50 });
   ctx.restore();
-  button(ctx, hits, 'skip', 'Played before? Skip the practice', W / 2 - 630, 832, 610, 76, { px: 29 });
-  button(ctx, hits, 'duo', 'Too loud here? Play with a friend calling', W / 2 + 20, 832, 610, 76, { px: 29 });
+  button(ctx, hits, 'skip', 'Skip the practice', W / 2 - 630, 832, 610, 76, { px: 29 });
+  button(ctx, hits, 'duo', 'Let a friend guide you', W / 2 + 20, 832, 610, 76, { px: 29 });
   const top = board.today(1, 'solo')[0], ears = board.bestEarsToday();
-  const line = top ? `Today’s best: ${top.name}  ${fmt(top.score)}${ears ? `     Sharpest ears: ${ears.name}  ${ears.avgError.toFixed(1)}°` : ''}` : 'Nobody has played today. Set the first score.';
+  const line = top ? `Today’s best: ${top.name}  ${fmt(top.score)}${ears ? `     Sharpest ears: ${ears.name}  ${ears.avgError.toFixed(1)}°` : ''}` : 'No scores yet today';
   text(ctx, line, W / 2, 1000, 34, { align: 'center', weight: 600, color: C.dim });
 }
 

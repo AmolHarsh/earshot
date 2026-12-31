@@ -35,7 +35,7 @@ Each round starts when you click, so there is time to read.
 
 Then one number to tell your friends: **"my ears miss by 6°"**, a map of every shot, which ear is weaker, and one tip.
 
-**Too loud for a headset?** Pick *Play with a friend calling*. Your friend reads the big screen and shouts the hour ("two o'clock!") while you play blind. It has its own leaderboard, and it means people who can't hear the footsteps can still play.
+**Too loud for a headset?** Pick *Let a friend guide you*. Your friend reads the big screen and shouts the hour ("two o'clock!") while you play blind. It has its own leaderboard, and it means people who can't hear the footsteps can still play.
 
 ![The practice: a walker in plain sight, with a meter for each ear](docs/img/warm-up.png)
 

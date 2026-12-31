@@ -129,7 +129,7 @@ export class CrowdScreen {
     const listH = H - 56 - y - (duo.length ? 110 + duo.length * 58 : 0);
     panel(ctx, x, y, w, listH, 26);
     text(ctx, 'Best ears today', x + 34, y + 60, 38, { weight: 800 });
-    if (!solo.length) { text(ctx, 'Nobody yet.', x + 34, y + 140, 34, { weight: 600, color: C.dim }); text(ctx, 'The first score takes the top spot.', x + 34, y + 184, 26, { weight: 600, color: C.dim }); }
+    if (!solo.length) text(ctx, 'No scores yet', x + 34, y + 140, 34, { weight: 600, color: C.dim });
     solo.forEach((e, i) => this.row(ctx, e, i, x, y + 128 + i * 76, w));
     if (duo.length) {
       const dy = y + listH + 22, dh = H - 56 - dy;
