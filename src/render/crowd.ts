@@ -61,8 +61,8 @@ export class CrowdScreen {
 
   private radar(ctx: CanvasRenderingContext2D, s: LiveState, now: number) {
     this.aim += (s.aim - this.aim) * 0.45;
-    text(ctx, s.phase === 'check' ? 'Warm-up' : ROUND_TEXT[s.round].title, CX, 176, 72, { align: 'center', weight: 800 });
-    text(ctx, s.mode === 'duo' ? 'Caller: shout the hour. “2 o’clock!”' : s.phase === 'check' ? 'Learning what to listen for' : s.phase === 'intro' ? ROUND_TEXT[s.round].line : 'The player sees only fog. You can see everything.', CX, 232, 34, { align: 'center', weight: 600, color: s.mode === 'duo' ? C.amber : C.dim });
+    text(ctx, s.phase === 'check' ? 'Practice' : ROUND_TEXT[s.round].title, CX, 176, 72, { align: 'center', weight: 800 });
+    text(ctx, s.mode === 'duo' ? 'Caller: shout the hour. “2 o’clock!”' : s.phase === 'check' ? 'Learning what to listen for' : s.phase === 'intro' ? ROUND_TEXT[s.round].line.replace('shoot', 'click').replace('Shoot', 'Click') : 'The player sees only fog. You can see everything.', CX, 232, 34, { align: 'center', weight: 600, color: s.mode === 'duo' ? C.amber : C.dim });
     frontArc(ctx, CX, CY, R, 40, [1 / 3, 2 / 3, 1]);
     if (s.shot && s.shot.id !== this.shotSeen) { this.shotSeen = s.shot.id; this.shotAt = now; }
     this.player(ctx, this.aim);

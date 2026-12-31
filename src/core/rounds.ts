@@ -36,20 +36,26 @@ export type RoundEvent =
   | { type: 'miss'; aim: number }
   | { type: 'tagged'; source: Source; points: number }
   | { type: 'met'; source: Source }
-  | { type: 'check'; result: 'pass' | 'retry' | 'flipped' | 'skipped'; az: number; aim: number; sources: readonly Source[] };
+  | { type: 'check'; result: 'guided' | 'pass' | 'retry' | 'flipped' | 'skipped'; az: number; aim: number; sources: readonly Source[] };
+
+/** Where the bell and the walker stand on the round-two card: how far to each side, and how far away. */
+export const PREVIEW_AZ = 13, PREVIEW_DIST = 6.2;
 
 let ids = 0;
 function makeSource(kind: SourceKind, az: number, dist: number, now: number, rng: Rng, extra: Partial<Source> = {}): Source {
   return {
     id: ++ids, kind, az, az0: az, dist, drift: 0, speed: 0, bornAt: now, sounds: 0,
-    nextSoundAt: now + (kind === 'bell' ? range(rng, 100, 700) : 0),
-    everyMs: kind === 'bell' ? range(rng, 820, 1150) : range(rng, 400, 470),
+    nextSoundAt: now,
+    everyMs: kind === 'bell' ? FILTER.bellEveryMs : range(rng, 400, 470),
     ...extra,
   };
 }
 function tick(s: Source, now: number, events: RoundEvent[]) {
   while (now >= s.nextSoundAt) { s.sounds++; events.push({ type: 'sound', source: s }); s.nextSoundAt += s.everyMs; if (s.nextSoundAt < now - 1000) s.nextSoundAt = now; }
 }
+
+/** Time between steps for a walker coming at you: quicker the closer it is. */
+export function stepEvery(dist: number) { return lerp(SURVIVE.stepMs[1], SURVIVE.stepMs[0], clamp((dist - SURVIVE.tagDist) / (SURVIVE.startDist - SURVIVE.tagDist), 0, 1)); }
 
 function driftTo(s: Source, now: number) { if (s.drift) s.az = clamp(s.az0 + (s.drift * (now - s.bornAt)) / 1000, -ARC, ARC); }
 
@@ -66,70 +72,74 @@ abstract class Base {
 }
 
 /**
- * The warm-up. First you see a walker and hear it change as you turn to face it. Then the fog closes and you do the same by ear.
- * That second answer is also the headset check: point at the mirror image twice and the headset is on backwards.
+ * The practice, in three steps. You see a walker and hear it change as you turn to face it. Then the fog closes and a meter for each
+ * ear helps you find the next one. Then you do it by ear alone. The first two wait for the click, however long it takes.
+ * The last answer is also the headset check: point at the mirror image twice and the headset is on backwards.
  */
 export class CheckRound extends Base {
   readonly kind = 'check' as const;
   tries = 0;
-  phase: 'meet' | 'fog' | 'listen' | 'show' = 'meet';
+  phase: 'meet' | 'fog' | 'guide' | 'listen' | 'show' = 'meet';
   phaseAt: number;
-  /** They faced the first walker and clicked, rather than letting the time run out. */
-  met = false;
-  /** Clicks made before the first walker was in the middle. */
+  /** Clicks made in the first two steps before the walker was in the middle, and when the last of them was. */
   early = 0;
+  earlyAt = -Infinity;
   last: Extract<RoundEvent, { type: 'check' }> | null = null;
   private mirrored = 0;
-
+  private next: 'guide' | 'listen' = 'guide';
   private readonly side: number;
 
-  constructor(now: number, private rng: Rng, aim = 0) {
+  /** `practised` players go straight to the last step, which everyone needs because it checks the headset. */
+  constructor(now: number, private rng: Rng, aim = 0, practised = false) {
     super();
     this.phaseAt = now;
     this.aimDeg = aim;
     // always within view, on whichever side has room
     this.side = Math.abs(aim) > 30 ? -Math.sign(aim) : rng() < 0.5 ? -1 : 1;
+    if (practised) { this.phase = 'fog'; this.next = 'listen'; return; }
     this.sources = [makeSource('walker', aim + this.side * CHECK.meetAz, CHECK.meetDist, now, rng, { nextSoundAt: now + 250 })];
   }
 
-  private closeFog(now: number) { this.phase = 'fog'; this.phaseAt = now; }
+  /** Which of the three steps the player is on, for the picture. */
+  get step() { return this.phase === 'meet' ? 1 : this.phase === 'guide' || this.next === 'guide' ? 2 : 3; }
 
-  private place(now: number, side: number) {
-    this.phase = 'listen'; this.phaseAt = now;
-    this.sources = [makeSource('walker', side * CHECK.az, CHECK.dist, now, this.rng, { nextSoundAt: now + 350 })];
+  private place(now: number, phase: 'guide' | 'listen', side: number) {
+    const guided = phase === 'guide';
+    this.phase = phase; this.phaseAt = now; this.early = 0; this.earlyAt = -Infinity;
+    this.sources = [makeSource('walker', side * (guided ? CHECK.guideAz : CHECK.az), guided ? CHECK.guideDist : CHECK.dist, now, this.rng, { nextSoundAt: now + 350 })];
   }
+  private open(now: number) { this.place(now, this.next, this.next === 'guide' ? -this.side : this.side); }
   private finish(result: Extract<RoundEvent, { type: 'check' }>['result'], now: number) {
     this.last = { type: 'check', result, az: this.sources[0].az, aim: this.aimDeg, sources: this.sources };
     this.events.push(this.last);
     this.phase = 'show'; this.phaseAt = now;
   }
   update(now: number) {
-    if (this.phase === 'meet') {
-      for (const s of this.sources) tick(s, now, this.events);
-      if (now - this.phaseAt > CHECK.meetMs) this.closeFog(now);
-    } else if (this.phase === 'fog') {
-      if (now - this.phaseAt > CHECK.fogMs) this.place(now, -this.side);
-    } else if (this.phase === 'listen') {
-      for (const s of this.sources) tick(s, now, this.events);
-      if (now - this.phaseAt > CHECK.giveUpMs) this.finish('skipped', now);
-    } else if (now - this.phaseAt > CHECK.showMs) {
-      if (this.last?.result === 'retry') this.place(now, -Math.sign(this.sources[0].az));
+    if (this.phase === 'fog') { if (now - this.phaseAt > CHECK.fogMs) this.open(now); return; }
+    if (this.phase === 'show') {
+      if (now - this.phaseAt <= CHECK.showMs) return;
+      if (this.last?.result === 'guided') { this.next = 'listen'; this.open(now); }
+      else if (this.last?.result === 'retry') this.place(now, 'listen', -Math.sign(this.sources[0].az));
       else this.done = true;
+      return;
     }
+    for (const s of this.sources) tick(s, now, this.events);
+    if (this.phase === 'listen' && now - this.phaseAt > CHECK.giveUpMs) this.finish('skipped', now);
   }
   fire(now: number) {
-    if (this.phase === 'meet') {
-      if (now - this.phaseAt < 400) return;
-      if (Math.abs(this.aimDeg - this.sources[0].az) > CHECK.meetDeg) { this.early++; return; }
-      this.met = true;
-      this.events.push({ type: 'met', source: this.sources[0] });
-      return this.closeFog(now);
-    }
+    const age = now - this.phaseAt;
     // people who have played before can click straight through
-    if (this.phase === 'fog') { if (now - this.phaseAt > 700) this.place(now, -this.side); return; }
-    if (this.phase !== 'listen' || now - this.phaseAt < 500) return;
-    this.tries++;
+    if (this.phase === 'fog') { if (age > 700) this.open(now); return; }
+    if (this.phase === 'show' || age < 400) return;
     const az = this.sources[0].az;
+    if (this.phase !== 'listen') {
+      if (Math.abs(this.aimDeg - az) > CHECK.meetDeg) { this.early++; this.earlyAt = now; return; }
+      if (this.phase === 'guide') return this.finish('guided', now);
+      this.events.push({ type: 'met', source: this.sources[0] });
+      this.phase = 'fog'; this.phaseAt = now;
+      return;
+    }
+    this.tries++;
     if (Math.abs(this.aimDeg - az) <= CHECK.passDeg) return this.finish('pass', now);
     if (Math.abs(this.aimDeg + az) <= CHECK.passDeg) this.mirrored++;
     if (this.mirrored >= 2) return this.finish('flipped', now);
@@ -137,21 +147,32 @@ export class CheckRound extends Base {
   }
 }
 
-/** Before a round starts, show and play what is coming: the bell to ignore, or a walker getting louder and faster as it nears. */
+/**
+ * While a round card is up, show and play what is coming, over and over until the player clicks: the bell to ignore next to
+ * the footsteps to click, or a walker getting louder and faster as it nears.
+ */
 export class Preview extends Base {
+  private loop = -1;
+
   constructor(readonly kind: RoundKind, private startedAt: number, rng: Rng) {
     super();
-    this.sources = [kind === 'filter' ? makeSource('bell', 0, 4.4, startedAt, rng, { nextSoundAt: startedAt + 350, everyMs: 900 })
-      : makeSource('walker', 0, kind === 'survive' ? 13 : 5, startedAt, rng, { nextSoundAt: startedAt + 300 })];
+    this.sources = kind === 'filter' ? [makeSource('bell', -PREVIEW_AZ, PREVIEW_DIST, startedAt, rng, { everyMs: 1000 }), makeSource('walker', PREVIEW_AZ, PREVIEW_DIST, startedAt, rng)]
+      : [makeSource('walker', 0, kind === 'survive' ? 13 : 5, startedAt, rng)];
   }
+  /** The one making noise now. The bell and the footsteps take turns. */
+  active(now: number): Source { return this.sources.length > 1 && (now - this.startedAt) % TIMING.previewMs >= TIMING.previewMs / 2 ? this.sources[1] : this.sources[0]; }
+
   update(now: number) {
-    if (this.done) return;
-    const k = clamp((now - this.startedAt) / (TIMING.introMs - 500), 0, 1), s = this.sources[0];
-    if (this.kind === 'survive') { s.dist = lerp(13, 2.6, k); s.everyMs = lerp(440, 290, k); }
-    tick(s, now, this.events);
-    if (k === 1) { this.sources = []; this.done = true; }
+    const t = Math.max(0, now - this.startedAt), loop = Math.floor(t / TIMING.previewMs), at = t % TIMING.previewMs, start = now - at;
+    if (loop !== this.loop) {
+      this.loop = loop;
+      this.sources.forEach((s, i) => { s.nextSoundAt = start + 300 + i * (TIMING.previewMs / 2); });
+    }
+    const s = this.active(now);
+    if (this.kind === 'survive') { s.dist = lerp(13, 2.6, clamp(at / (TIMING.previewMs - 700), 0, 1)); s.everyMs = stepEvery(s.dist); }
+    if (at < TIMING.previewMs - 300) tick(s, now, this.events); // a short breath before it starts again
   }
-  fire() { /* nothing to hit yet */ }
+  fire() { /* the click starts the round, and the session handles that */ }
 }
 
 /** Locate and Filter: a set of single shots. Hear the walker, look at it, click, and see how close you were. */
@@ -182,11 +203,11 @@ export class ShotRound extends Base {
     const drift = this.kind === 'filter' ? FILTER.drift[this.trial] * (az > 0 ? -1 : 1) : 0;
     this.sources = [makeSource('walker', az, range(this.rng, this.cfg.dist[0], this.cfg.dist[1]), now, this.rng, { drift })];
     if (this.kind === 'filter') {
-      const used = [az];
-      for (let i = 0; i < FILTER.bells[this.trial]; i++) {
+      const used = [az], bells = FILTER.bells[this.trial];
+      for (let i = 0; i < bells; i++) {
         const b = farFrom(used, FILTER.bellGapDeg, this.rng);
         used.push(b);
-        this.sources.push(makeSource('bell', b, range(this.rng, 4, 6), now, this.rng));
+        this.sources.push(makeSource('bell', b, range(this.rng, 4, 6), now, this.rng, { nextSoundAt: now + FILTER.bellAfterMs + (i * FILTER.bellEveryMs) / bells }));
       }
     }
   }
@@ -256,7 +277,6 @@ export class SurviveRound extends Base {
     this.sources.push(makeSource('walker', az, SURVIVE.startDist, now, this.rng, {
       speed: (SURVIVE.startDist - SURVIVE.tagDist) / (walkMs / 1000),
       drift: range(this.rng, -3, 3),
-      everyMs: lerp(430, 330, k) * range(this.rng, 0.94, 1.06),
       hitDeg: lerp(SURVIVE.hitDeg[0], SURVIVE.hitDeg[1], k),
     }));
     this.spawned++;
@@ -271,6 +291,7 @@ export class SurviveRound extends Base {
       const s = this.sources[i];
       const t = (now - s.bornAt) / 1000;
       s.dist = SURVIVE.startDist - s.speed * t;
+      s.everyMs = stepEvery(s.dist);
       driftTo(s, now);
       tick(s, now, this.events);
       if (s.dist <= SURVIVE.tagDist) {

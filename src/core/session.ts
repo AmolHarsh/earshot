@@ -34,7 +34,7 @@ export interface SessionDeps {
 }
 
 /**
- * One booth visit: start screen, warm-up, three rounds, result card, and back.
+ * One booth visit: start screen, practice, three rounds, result card, and back.
  * Every run builds fresh round objects, so nothing carries over from one player to the next.
  */
 export class Session {
@@ -84,8 +84,8 @@ export class Session {
     this.setPhase('attract', now);
   }
 
-  /** `aim` is where the player is already pointing, so the first walker can stand next to it. */
-  start(now: number, mode: Mode = 'solo', aim = 0) {
+  /** `aim` is where the player is already pointing, so the first walker can stand next to it. `practised` skips to the headset check. */
+  start(now: number, mode: Mode = 'solo', aim = 0, practised = false) {
     if (this.phase !== 'attract') return;
     this.reset(now);
     this.mode = mode;
@@ -93,14 +93,14 @@ export class Session {
     this.runsStarted++;
     // With a caller the player may have no headset on, so there is nothing to check.
     if (mode === 'duo') return this.beginIntro(now);
-    this.check = new CheckRound(now, this.rng(), aim);
+    this.check = new CheckRound(now, this.rng(), aim, practised);
     this.setPhase('check', now);
   }
 
   private rng() { return makeRng(this.deps.seed ? this.deps.seed() + this.seeds++ : (Date.now() ^ (++this.seeds * 0x9e3779b1)) >>> 0); }
 
   private beginIntro(now: number) {
-    // solo players have just met a walker in the warm-up, so round one needs no preview
+    // solo players have just met a walker in the practice, so round one needs no preview
     this.preview = this.kind === 'locate' && this.mode === 'solo' ? null : new Preview(this.kind, now, this.rng());
     this.setPhase('intro', now);
   }
@@ -131,7 +131,8 @@ export class Session {
 
   update(now: number) {
     const idle = now - this.lastInputAt;
-    if ((this.phase === 'check' || this.phase === 'intro' || this.phase === 'play') && idle > TIMING.roundIdleMs) {
+    const reading = this.phase === 'check' || this.phase === 'intro';
+    if ((reading || this.phase === 'play') && idle > (reading ? TIMING.readIdleMs : TIMING.roundIdleMs)) {
       this.events.push({ type: 'abandoned' });
       return this.reset(now);
     }
@@ -145,8 +146,7 @@ export class Session {
       }
       case 'intro':
         if (this.preview) { this.preview.update(now); this.drain(this.preview.events); }
-        if (now - this.phaseAt >= TIMING.introMs) this.beginRound(now);
-        break;
+        break; // the card stays until the player clicks
       case 'play': this.round!.update(now); this.drain(this.round!.events); if (this.round!.done) this.endRound(now); break;
       case 'results': if (idle > TIMING.resultsIdleMs) this.reset(now); break;
       case 'saved': if (now - this.phaseAt >= TIMING.savedMs) this.reset(now); break;
@@ -161,6 +161,7 @@ export class Session {
   fire(now: number) {
     this.lastInputAt = now;
     if (this.phase === 'check' && this.check) { this.check.fire(now); this.drain(this.check.events); if (this.check.last?.result === 'flipped') this.flipped = true; }
+    else if (this.phase === 'intro') { if (now - this.phaseAt >= TIMING.cardMinMs) this.beginRound(now); }
     else if (this.phase === 'play' && this.round) { this.round.fire(now); this.drain(this.round.events); }
   }
 

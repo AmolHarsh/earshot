@@ -26,18 +26,20 @@ It also makes a better booth. In most booth games the crowd watches someone else
 
 ## How it plays
 
-1. **Warm-up.** First you see a walker and hear the steps change as you turn to face it. Then the fog closes and you find the next one by ear. That second answer is also a headset check: point at the mirror image twice and the game knows the headset is on backwards, and swaps the sides for you.
+1. **Practice.** Three short steps, no points. You see a walker and hear the steps change as you turn to face it. Then the fog closes, and a meter for each ear helps you find the next one. Then you do it by ear alone. It waits for you: nothing moves on until you have turned and clicked. The last answer is also a headset check: point at the mirror image twice and the game knows the headset is on backwards, and swaps the sides for you.
 2. **Find them.** One walker at a time. Look at the sound and click.
-3. **Ignore the bell.** You hear the bell once, then it joins the footsteps in the fog. Only footsteps count.
-4. **They're coming.** Thirty seconds, up to ten walkers, never more than two at once. It speeds up as you stop them and eases off when one gets through. Loud and fast means close.
+3. **Ignore the bell.** You hear the bell and the footsteps in turn, then both together in the fog. Only footsteps count.
+4. **They're coming.** Thirty seconds, up to ten walkers, never more than two at once. It speeds up as you stop them and eases off when one gets through. Louder and faster means closer.
+
+Each round starts when you click, so there is time to read.
 
 Then one number to tell your friends: **"my ears miss by 6°"**, a map of every shot, which ear is weaker, and one tip.
 
 **Too loud for a headset?** Pick *Play with a friend calling*. Your friend reads the big screen and shouts the hour ("two o'clock!") while you play blind. It has its own leaderboard, and it means people who can't hear the footsteps can still play.
 
-![The warm-up: a walker in plain sight, with a meter for each ear](docs/img/warm-up.png)
+![The practice: a walker in plain sight, with a meter for each ear](docs/img/warm-up.png)
 
-Mouse, touch or keyboard (arrow keys and space). No tutorial, no sign-in.
+Best with headphones and a mouse. Touch and keyboard (arrow keys and space) work too. No sign-in. Played before? Skip the practice.
 
 ## Run it
 
@@ -57,14 +59,15 @@ npm run booth
 ## Built for a booth
 
 - **No network at all.** The two windows talk to each other on the same PC. Scores are kept in the browser and survive a restart.
-- **Clean start for every player.** Scores, headset swap and sounds all reset. Someone who walks away mid-game is cleared after 14 seconds.
+- **Clean start for every player.** Scores, headset swap and sounds all reset. Someone who walks away is cleared within 25 seconds.
+- **The mouse stays in the game.** It cannot slide off the screen or onto the crowd's monitor. Esc lets go and pauses.
 - **Staff panel:** Ctrl+Alt+S, or hold the top-left corner for three seconds on touch. Set the volume, test each ear of the headset, or take a single name off the board.
 - **Today's board only**, back to empty at midnight. Players type a first name or gamertag, up to 10 letters, and nothing else. Offensive names are replaced. Staff can export a spreadsheet.
 - **Slower PC?** The storm gets softer, not the game slower.
 
 ## How we know the sound works
 
-`npm run ears` renders the game's real 3D footsteps in Chrome and measures them the way two ears would. Then a player with no eyes gets only those two ear signals and has to find the walker. After three footsteps it was within 1° in all 40 tries. People are less exact than that, but it shows the direction really is in the sound.
+`npm run ears` renders the game's real 3D footsteps in Chrome and measures them the way two ears would. Then a player with no eyes gets only those two ear signals and has to find the walker. After three footsteps it was within 1° in all 40 tries. People are less exact than that, but it shows the direction really is in the sound. It also checks loudness: the farthest footstep stays within 10 dB of the nearest, and a bell never drowns the step beside it.
 
 `npm test` covers the rules, scoring, leaderboard and sounds, and plays 1,000 pretend visitors in a row.
 

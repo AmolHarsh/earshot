@@ -52,6 +52,7 @@ const STATE = `(() => {
     performanceNow: performance.now(),
     gameClock: e.testClock(),
     paused: e.isPaused(),
+    captured: e.capture.active,
     rafFrames: window.__soakRafFrames,
     stormOk: e.storm.ok,
     contextLost: e.stage.gl.getContext('webgl')?.isContextLost() ?? null,
@@ -66,13 +67,12 @@ async function state(page) {
 async function waitFor(page, description, predicate, timeoutMs = 7000, keepAlive = false) {
   const until = Date.now() + timeoutMs;
   let lastKeepAlive = Date.now();
-  let neutralPoint;
+  let nudge = 1;
   while (Date.now() < until) {
     const s = await state(page);
     if (s && predicate(s)) return s;
     if (keepAlive && s && ['check', 'intro', 'play'].includes(s.phase) && Date.now() - lastKeepAlive >= 100) {
-      neutralPoint ??= await page.eval('window.earshot.clientForAim(0)');
-      await page.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: neutralPoint[0], y: neutralPoint[1], button: 'none' });
+      await moveMouse(page, nudge = -nudge);
       lastKeepAlive = Date.now();
     }
     await sleep(5);
@@ -83,11 +83,26 @@ async function waitFor(page, description, predicate, timeoutMs = 7000, keepAlive
 async function cleanStart(page, visit) {
   const s = await waitFor(page, `visit ${visit} clean start`, (x) => x.phase === 'attract'
     && x.roundKind === null && x.checkPhase === null && x.sources.length === 0
-    && !x.flipped && !x.soundFlipped, 6000);
+    && !x.flipped && !x.soundFlipped && !x.captured && !x.paused, 6000);
   assert(s, `Visit ${visit} did not return to a clean attract screen.`);
 }
 
+// The game holds the mouse while someone plays, so only the distance moved counts. Between runs it is an ordinary pointer.
+const mouse = { x: 720, y: 405 };
+
+async function moveMouse(page, dx) {
+  mouse.x += dx;
+  await page.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: mouse.x, y: mouse.y, button: 'none' });
+}
+
+async function press(page) {
+  const { x, y } = mouse;
+  await page.call('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+  await page.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+}
+
 async function clickAt(page, [x, y]) {
+  Object.assign(mouse, { x, y });
   await page.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
   await page.call('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
   await page.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
@@ -104,15 +119,20 @@ function errorDegrees(max = 8) {
 }
 
 async function aimAndFire(page, degrees) {
-  const point = await page.eval(`window.earshot.clientForAim(${JSON.stringify(degrees)})`);
-  assert(point, `Could not map aim ${degrees}° to a browser position.`);
-  await clickAt(page, point);
+  const left = await page.eval(`window.earshot.pxToAim(${JSON.stringify(degrees)})`);
+  assert(Number.isFinite(left), `Could not map aim ${degrees}° to a mouse movement.`);
+  // the game limits a single jump, so a long turn takes a few moves, as with a real mouse
+  for (let rest = left; Math.abs(rest) >= 0.5;) { const step = Math.max(-280, Math.min(280, rest)); await moveMouse(page, step); rest -= step; }
+  await press(page);
 }
 
 async function playWarmUp(page, backwards) {
   // The first walker is in plain sight, so everyone faces it, whichever way round the headset is.
-  const meeting = await waitFor(page, 'first walker in view', (s) => s.phase === 'check' && s.checkPhase === 'meet' && s.sources.length > 0, 7000, true);
-  while ((await state(page)).checkPhase === 'meet') { await aimAndFire(page, meeting.sources[0].az + errorDegrees(6)); await sleep(5); }
+  // The second is in the fog, with a meter for each ear. Both wait for the click.
+  for (const step of ['meet', 'guide']) {
+    const seen = await waitFor(page, `practice step "${step}"`, (s) => s.phase === 'check' && s.checkPhase === step && s.captured && s.sources.length > 0, 7000, true);
+    while ((await state(page)).checkPhase === step) { await aimAndFire(page, seen.sources[0].az + errorDegrees(6)); await sleep(5); }
+  }
   for (let attempt = 0; attempt < (backwards ? 2 : 1); attempt++) {
     const listening = await waitFor(page, 'headset check footsteps', (s) => s.phase === 'check'
       && s.checkPhase === 'listen' && s.sources.some((x) => x.kind === 'walker'), 7000, true);
@@ -130,7 +150,15 @@ async function playWarmUp(page, backwards) {
 }
 
 async function waitForPlay(page, description = 'round start') {
-  return waitFor(page, description, (s) => s.phase === 'play', 7000, true);
+  // a round card stays up until the player clicks
+  const until = Date.now() + 7000;
+  while (Date.now() < until) {
+    const s = await state(page);
+    if (s.phase === 'play') return s;
+    if (s.phase === 'intro') await press(page);
+    await sleep(5);
+  }
+  throw new Error(`Timed out waiting for ${description}; last state: ${JSON.stringify(await state(page))}`);
 }
 
 async function playOneShot(page) {
@@ -190,7 +218,7 @@ async function playAllRounds(page) {
     const s = await state(page);
     if (s.phase === 'results') return;
     if (s.phase !== 'play') {
-      if (s.phase === 'intro') await waitFor(page, 'next round or result card', (x) => x.phase === 'play' || x.phase === 'results', 7000, true);
+      if (s.phase === 'intro') await waitForPlay(page, 'the next round');
       else await sleep(4);
       continue;
     }

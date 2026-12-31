@@ -3,16 +3,17 @@ import { ShotRound, SurviveRound } from '../src/core/rounds';
 import { Session, type Mode, type RunResult, type SaveOutcome } from '../src/core/session';
 
 /**
- * Pretend listeners. `sd` is how far off their pointing usually is, in degrees; `ms` is how long they listen before clicking.
+ * Pretend listeners. `sd` is how far off their pointing usually is, in degrees; `ms` is how long they listen before clicking;
+ * `readMs` is how long they look at a new instruction first.
  * The first two are set from the first real player: a 21 degree average miss on their first run, 6 on their second.
  * The faster two are still estimates.
  */
-export interface Listener { sd: number; ms: number; fooled: number; surviveMs: number }
+export interface Listener { sd: number; ms: number; fooled: number; surviveMs: number; readMs: number }
 export const LISTENERS = {
-  firstTimer: { sd: 25, ms: 5500, fooled: 0.25, surviveMs: 5200 },
-  secondTry: { sd: 8, ms: 5200, fooled: 0.08, surviveMs: 4300 },
-  gamer: { sd: 5.5, ms: 3400, fooled: 0.02, surviveMs: 2500 },
-  pro: { sd: 2.5, ms: 1900, fooled: 0, surviveMs: 1400 },
+  firstTimer: { sd: 25, ms: 5500, fooled: 0.25, surviveMs: 5200, readMs: 4500 },
+  secondTry: { sd: 8, ms: 5200, fooled: 0.08, surviveMs: 4300, readMs: 2500 },
+  gamer: { sd: 5.5, ms: 3400, fooled: 0.02, surviveMs: 2500, readMs: 1500 },
+  pro: { sd: 2.5, ms: 1900, fooled: 0, surviveMs: 1400, readMs: 1000 },
 } satisfies Record<string, Listener>;
 
 const gauss = (rng: Rng) => Math.sqrt(-2 * Math.log(Math.max(1e-9, rng()))) * Math.cos(2 * Math.PI * rng());
@@ -34,10 +35,12 @@ export function playRun(s: Session, who: Listener, seed: number, from: number, m
     t += 1000 / 60;
     s.update(t); s.events.length = 0;
     const r = s.round;
-    if (s.phase === 'check' && s.check?.phase === 'meet') {
-      if (t - s.check.phaseAt > 2500) { s.look(s.check.sources[0].az, t); s.fire(t); }
+    if (s.phase === 'check' && (s.check?.phase === 'meet' || s.check?.phase === 'guide')) {
+      if (t - s.check.phaseAt > who.readMs) { s.look(s.check.sources[0].az, t); s.fire(t); }
+    } else if (s.phase === 'intro') {
+      if (t - s.phaseAt > who.readMs) s.fire(t);
     } else if (s.phase === 'check' && s.check?.phase === 'listen') {
-      if (t - s.check.phaseAt > 1500) { s.look(s.check.sources[0].az + gauss(rng) * who.sd * 0.5, t); s.fire(t); }
+      if (t - s.check.phaseAt > who.ms * 0.7) { s.look(s.check.sources[0].az + gauss(rng) * who.sd * 0.5, t); s.fire(t); }
     } else if (r instanceof ShotRound && r.phase === 'listen') {
       const k = `${r.kind}${r.trial}`;
       if (k !== key) { key = k; actAt = r.phaseAt + who.ms * (0.75 + rng() * 0.5); }

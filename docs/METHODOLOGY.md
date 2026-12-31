@@ -15,8 +15,10 @@ Take away the player's eyes and give them to the crowd. The player hears footste
 | Sound turns with your aim | In a [2019 study](https://doi.org/10.1038/s41598-019-54811-w), people whose sound moved as they turned improved most at placing virtual sounds. It also means a sound you look at is equally loud in both ears, which anyone can understand. |
 | Every shot shows the answer | You learn from the gap between where you pointed and where it was. The lightning makes that the best moment of the game, not a statistic. |
 | Walkers only appear in the front half | Front and back are easy to mix up on headphones. Leaving out the back keeps every answer fair. |
-| See first, then hear | The warm-up shows a walker while you hear it, then takes the picture away. It came from my own first try (below). |
-| The first answer in the fog is a headset check | It finds a swapped headset, the one mistake that would ruin the whole run. |
+| See first, then hear | The practice shows a walker while you hear it, then takes away the picture, then the meter. It came from the first two players (below). |
+| Nothing moves on until you click | Clicking is half of the game, so the practice cannot be finished without it, and every round waits until you are ready. |
+| The last practice step is as far away as any walker in the game | If you can hear that one, your volume is right for everything after it. It is also the headset check. |
+| The headset check is part of playing | It finds a swapped headset, the one mistake that would ruin the whole run. |
 | One headline number, in degrees | "My ears miss by 6°" is easy to say and easy to beat. |
 | A caller mode | Halls are loud, and not everyone can hear the footsteps. With a friend calling the hour, the same game becomes a test of clear communication. |
 | Speed only pays if you are accurate | Otherwise fast guessing beats listening. |
@@ -41,11 +43,28 @@ At a booth most people only get one try, so the second try had to become the fir
 
 That last change was not enough: when I came back to it, the last round was still too hard. It used to speed up on a fixed clock, even for someone already struggling. Now it follows the player. The first walker comes alone, there are never more than two at once, the pace rises as you stop them, and it eases off when one gets through.
 
-This is one person, not a study. It showed where to look, and more players will show whether it worked.
+## What the second player changed
+
+The second player had never seen the game, and says their hearing is excellent. They liked the idea and got stuck in several places. Each complaint had a cause I could measure or find in the code:
+
+| What they told me | What was wrong | What changed |
+|---|---|---|
+| Two bells suddenly rang together, and it was too much | One ring carried about 8 dB more energy than a footstep, and two bells could land on the same moment | A bell is now softer than a step and fades in. The footsteps come first. Only the last try has two bells, and they take turns |
+| It was not clear that you have to click. Someone had to tell them | The practice moved on after ten seconds, clicked or not | It waits for the click, and shows a mouse button being pressed when it is time |
+| They did not know whether to keep their eyes open | Nothing said so | The game says it: your eyes can't help you find them, but keep them open to see how close you were |
+| The pointer slid out of the full screen | The pointer was never held | The game holds the mouse while you play |
+| By the last round they were guessing the instructions | Round titles left after three seconds | They stay until you click, and play what is coming |
+| They could not hear the footsteps in the last round | Walkers started 15 dB quieter than a close one, and loud thunder after every hit covered the next steps | The farthest step is now 9 dB below the nearest, and the thunder in that round is short and soft |
+
+One more thing turned up on the way. The last round said that fast steps mean close, but the steps never sped up. Now they do.
+
+I had tested that you can hear *where* a step is, and never whether it was loud enough. `npm run ears` now checks both.
+
+These are two people, not a study. They showed where to look, and more players will show whether it worked.
 
 ## How it was checked
 
-- **Can you really hear the direction?** `npm run ears` renders the real 3D sound and measures the difference between the two ears, then has a player with no eyes find walkers from that alone.
+- **Can you really hear the direction?** `npm run ears` renders the real 3D sound and measures the difference between the two ears, then has a player with no eyes find walkers from that alone, near and far. It also compares how loud the near steps, far steps and bells are.
 - **Is the scoring fair?** Pretend listeners from "first timer" to "pro" play whole runs in the tests, and each lands in the rank meant for them. Two of them are set from real runs; the faster two are still estimates.
 - **Does it reset cleanly?** The tests play 1,000 visitors in a row and check for a clean start each time.
 - **Is the player's screen honest?** While the fog is closed, the storm is drawn without any information about where walkers are, so there is nothing to spot.

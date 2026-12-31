@@ -1,3 +1,4 @@
+import { SOUND } from '../config';
 import type { Source } from '../core/rounds';
 import { bell, footstep } from './synth';
 
@@ -6,6 +7,9 @@ const BELL_VARIANTS = 3;
 const VOICES = 8;
 
 interface Voice { id: number; panner: PannerNode; gain: GainNode; lastAt: number; az: number; dist: number; testBypass: boolean }
+
+/** How loud the nth ring of a bell is. */
+export function bellLevel(ring: number) { return SOUND.bell * SOUND.bellFadeIn[Math.min(ring, SOUND.bellFadeIn.length) - 1]; }
 
 /**
  * The 3D sound. Every source is placed around the player with an HRTF panner: the browser's built-in model of how a head
@@ -58,7 +62,7 @@ export class Engine {
     this.limiter.connect(this.master).connect(c.destination);
 
     for (let i = 0; i < VOICES; i++) {
-      const panner = new PannerNode(c, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 3, rolloffFactor: 1.35, maxDistance: 60 });
+      const panner = new PannerNode(c, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: SOUND.refDist, rolloffFactor: SOUND.rolloff, maxDistance: 60 });
       const gain = c.createGain();
       gain.connect(panner).connect(this.world);
       this.voices.push({ id: 0, panner, gain, lastAt: -1, az: 0, dist: 5, testBypass: false });
@@ -114,6 +118,7 @@ export class Engine {
       this.place(v, true);
     }
     v.lastAt = c.currentTime;
+    if (s.kind === 'bell') v.gain.gain.setValueAtTime(bellLevel(s.sounds), c.currentTime);
     const src = c.createBufferSource();
     src.buffer = s.kind === 'bell' ? this.bells[s.id % BELL_VARIANTS] : this.steps[(s.sounds + Math.abs(s.id) * 3) % STEP_VARIANTS];
     src.playbackRate.value = s.kind === 'bell' ? 1 : s.sounds % 2 ? 1.04 : 0.97;
@@ -186,14 +191,17 @@ export class Engine {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(f).connect(g).connect(this.ui); src.start(t, this.n++ % 3, dur + 0.05);
   }
-  /** Lightning: a sharp crack and a rolling tail. */
-  thunder(big = true) { this.burst(0.12, 0.9, 9000, 1200); this.burst(big ? 1.5 : 0.5, big ? 0.8 : 0.4, 900, 60, 0.03); this.tone(70, big ? 0.8 : 0.3, 'sine', 0.5, 34); }
+  /** Lightning: a crack and a rolling tail. The small one is short and soft, for when someone is still listening for the next step. */
+  thunder(big = true) {
+    if (!big) { this.burst(0.09, 0.22, 5000, 900); this.burst(0.3, 0.14, 700, 80, 0.03); return; }
+    this.burst(0.12, 0.6, 8000, 1200); this.burst(1.3, 0.55, 900, 60, 0.03); this.tone(70, 0.8, 'sine', 0.4, 34);
+  }
   score(quality: number) {
     if (quality > 0.85) [784, 1175, 1568].forEach((f, i) => this.tone(f, 0.2, 'triangle', 0.5, undefined, 0.12 + i * 0.07));
     else if (quality > 0.4) this.tone(659, 0.18, 'triangle', 0.4, 880, 0.12);
     else this.tone(220, 0.25, 'sine', 0.4, 150, 0.12);
   }
-  tagged() { this.tone(160, 0.5, 'sawtooth', 0.4, 50); this.burst(0.35, 0.8, 3000, 200); }
+  tagged() { this.tone(160, 0.45, 'sawtooth', 0.26, 50); this.burst(0.3, 0.4, 2500, 200); }
   tick(final = false) { this.tone(final ? 1046 : 698, final ? 0.2 : 0.07, 'triangle', 0.3); }
   click() { this.tone(560, 0.05, 'triangle', 0.25); }
   fanfare() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.26, 'triangle', 0.4, undefined, i * 0.1)); }

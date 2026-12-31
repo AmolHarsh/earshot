@@ -9,6 +9,7 @@ Earshot is a two-minute hearing game for an esports event booth (Cloud9 x JetBra
 
 ## Layout
 - `src/core/`: pure game rules (rounds, scoring, session state machine, coaching). No DOM, no timers: time is always passed in as `now` (ms).
+- `src/input/`: keeps the mouse inside the game while someone plays.
 - `src/audio/`: `synth.ts` makes every sound from maths (pure functions); `engine.ts` places them around the player.
 - `src/booth/`: leaderboard in localStorage, the channel between windows, staff tools.
 - `src/render/`: drawing only. Reads state, never changes the rules.
@@ -16,7 +17,7 @@ Earshot is a two-minute hearing game for an esports event booth (Cloud9 x JetBra
 - `scripts/lib/chrome.mjs`: a tiny Chrome driver for browser checks. `test/helpers.ts`: pretend listeners who play whole runs.
 
 ## Rules
-- The player's screen must never hint at where a walker is before a shot. Only sound may. The one exception is the first walker of the warm-up, which is there to be seen.
+- The player's screen must never hint at where a walker is before a shot. Only sound may. The one exception is the practice: its first walker is there to be seen, and its second comes with a meter for each ear.
 - Booth first: every run resets cleanly, nothing grows without bound, nothing needs the network.
 - Keep rules in `src/core` testable with a fake clock; add or update tests with every logic change.
 - Original names, artwork and sounds only. Do not reference or recreate any game publisher's content.

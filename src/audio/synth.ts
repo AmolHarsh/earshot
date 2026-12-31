@@ -34,12 +34,12 @@ function mixNoise(out: Float32Array, sr: number, rng: () => number, at: number, 
   highpass(d, sr, hp); lowpass(d, sr, lp);
   for (let i = 0; i < n; i++) out[start + i] += d[i] * amp;
 }
-function mixMode(out: Float32Array, sr: number, at: number, freq: number, decay: number, amp: number, bend = 0) {
+function mixMode(out: Float32Array, sr: number, at: number, freq: number, decay: number, amp: number, bend = 0, rise = 0.0006) {
   const start = Math.floor(at * sr);
   let phase = 0;
   for (let i = start; i < out.length; i++) {
     const t = (i - start) / sr;
-    const env = Math.exp(-t / decay) * Math.min(1, t / 0.0006);
+    const env = Math.exp(-t / decay) * Math.min(1, t / rise);
     if (t > decay * 9) break;
     phase += (TAU * freq * (1 + bend * Math.exp(-t / 0.02))) / sr;
     out[i] += Math.sin(phase) * env * amp;
@@ -67,12 +67,11 @@ export function footstep(sr: number, seed: number): Float32Array {
   return normalise(out, 0.9);
 }
 
-/** The decoy: a soft bell buoy swinging in the wind. Musical, so nobody mistakes it for a step. */
+/** The decoy: a soft bell buoy swinging in the wind. Musical, so nobody mistakes it for a step, and with a rounded start so it never startles. */
 export function bell(sr: number, seed: number): Float32Array {
   const rng = makeRng(seed);
   const out = new Float32Array(Math.floor(sr * 1.5));
   const base = 740 * range(rng, 0.99, 1.01);
-  for (const [m, d, a] of [[1, 0.42, 1], [2.0, 0.3, 0.5], [2.76, 0.22, 0.34], [5.4, 0.1, 0.16], [8.9, 0.05, 0.08]]) mixMode(out, sr, 0, base * m, d, a);
-  mixNoise(out, sr, rng, 0, 0.002, 0.25, 2500, 12000);
+  for (const [m, d, a] of [[1, 0.42, 1], [2.0, 0.3, 0.42], [2.76, 0.22, 0.2], [5.4, 0.1, 0.06]]) mixMode(out, sr, 0, base * m, d, a, 0, 0.012);
   return normalise(out, 0.6);
 }

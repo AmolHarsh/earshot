@@ -1,16 +1,23 @@
-import { ARC, CHECK, FILTER, LOCATE, SURVIVE } from '../src/config';
+import { ARC, CHECK, FILTER, LOCATE, SOUND, SURVIVE, TIMING } from '../src/config';
+import { bellLevel } from '../src/audio/engine';
+import { bell, footstep } from '../src/audio/synth';
 import { makeRng } from '../src/core/math';
-import { CheckRound, farFrom, hearingStats, planAngles, ShotRound, SurviveRound, type Shot } from '../src/core/rounds';
+import { CheckRound, farFrom, hearingStats, planAngles, Preview, ShotRound, stepEvery, SurviveRound, type Shot } from '../src/core/rounds';
 import { HALF_FOV } from '../src/render/storm';
 import { clockCall, shotPoints } from '../src/core/scoring';
 
 /** Advance a round in 60 Hz steps until `until` says stop. */
 function run(r: { update(n: number): void }, from: number, until: (t: number) => boolean, max = 60_000) { let t = from; while (t < from + max && !until(t)) { t += 1000 / 60; r.update(t); } return t; }
 
-/** Face the first walker, click, and wait for the fog. */
-function meet(c: CheckRound) { let t = run(c, 0, (x) => x > 600); c.aim(c.sources[0].az); c.fire(t); t = run(c, t, () => c.phase === 'listen'); return run(c, t, (x) => x > t + 1000); }
+/** Do the first two steps of the practice, and wait for the one by ear alone. */
+function meet(c: CheckRound) {
+  let t = 0;
+  for (const phase of ['meet', 'guide'] as const) { t = run(c, t, () => c.phase === phase); t = run(c, t, (x) => x > t + 600); c.aim(c.sources[0].az); c.fire(t); }
+  t = run(c, t, () => c.phase === 'listen');
+  return run(c, t, (x) => x > t + 1000);
+}
 
-describe('Warm-up and headset check', () => {
+describe('Practice and headset check', () => {
   it('starts with a walker in view, and waits until the player faces it', () => {
     for (const aim of [-80, -20, 0, 45, 90]) for (let seed = 1; seed < 6; seed++) {
       const c = new CheckRound(0, makeRng(seed), aim), az = c.sources[0].az;
@@ -20,13 +27,40 @@ describe('Warm-up and headset check', () => {
       c.fire(t);
       expect([c.phase, c.early]).toEqual(['meet', 1]);
       c.aim(az + 4); c.fire(t + 50);
-      expect([c.phase, c.met]).toEqual(['fog', true]);
+      expect(c.phase).toBe('fog');
     }
   });
-  it('then hides the next walker on the other side', () => {
-    const c = new CheckRound(0, makeRng(1)), first = c.sources[0].az;
-    meet(c);
-    expect(Math.sign(c.sources[0].az)).toBe(-Math.sign(first));
+  it('never moves on until the player has clicked, because the click is what it teaches', () => {
+    const c = new CheckRound(0, makeRng(1));
+    let t = run(c, 0, (x) => x > 50_000);
+    expect([c.phase, c.step]).toEqual(['meet', 1]);
+    c.aim(c.sources[0].az); c.fire(t);
+    t = run(c, t, () => c.phase === 'guide');
+    t = run(c, t, (x) => x > t + 50_000);
+    expect([c.phase, c.step]).toEqual(['guide', 2]);
+    c.aim(c.sources[0].az + 30); c.fire(t);
+    expect([c.phase, c.early]).toEqual(['guide', 1]);
+    c.aim(c.sources[0].az); c.fire(t + 20);
+    expect(c.last?.result).toBe('guided');
+    run(c, t, () => c.phase === 'listen');
+    expect(c.step).toBe(3);
+  });
+  it('switches sides every step, and ends with a step as far away as any in the game, so the volume is right', () => {
+    const c = new CheckRound(0, makeRng(1)), sides = [Math.sign(c.sources[0].az)];
+    let t = run(c, 0, (x) => x > 600);
+    c.aim(c.sources[0].az); c.fire(t);
+    t = run(c, t, () => c.phase === 'guide'); sides.push(Math.sign(c.sources[0].az));
+    t = run(c, t, (x) => x > t + 600); c.aim(c.sources[0].az); c.fire(t);
+    run(c, t, () => c.phase === 'listen'); sides.push(Math.sign(c.sources[0].az));
+    expect(sides[1]).toBe(-sides[0]); expect(sides[2]).toBe(sides[0]);
+    expect(c.sources[0].dist).toBeGreaterThanOrEqual(Math.max(SURVIVE.startDist, LOCATE.dist[1], FILTER.dist[1]));
+  });
+  it('lets people who have played before go straight to the headset check', () => {
+    const c = new CheckRound(0, makeRng(1), 0, true);
+    expect([c.phase, c.step, c.sources.length]).toEqual(['fog', 3, 0]);
+    const t = run(c, 0, () => c.phase === 'listen');
+    c.aim(c.sources[0].az); c.fire(t + 600);
+    expect(c.last?.result).toBe('pass');
   });
   it('passes when the player points at the footsteps', () => {
     const c = new CheckRound(0, makeRng(1));
@@ -47,9 +81,41 @@ describe('Warm-up and headset check', () => {
     c.aim(-c.sources[0].az); c.fire(t);
     expect(c.last?.result).toBe('flipped');
   });
-  it('never blocks the line: it moves on if nobody answers', () => {
-    const c = new CheckRound(0, makeRng(3));
-    expect(run(c, 0, () => c.done)).toBeLessThan(CHECK.meetMs + CHECK.fogMs + CHECK.giveUpMs + CHECK.showMs + 200);
+  it('never gets stuck on the headset check: it moves on if nobody answers', () => {
+    const c = new CheckRound(0, makeRng(3)), t = meet(c);
+    expect(run(c, t, () => c.done) - t).toBeLessThan(CHECK.giveUpMs + CHECK.showMs + 200);
+  });
+});
+
+describe('Easy on the ears', () => {
+  const loudest = (d: Float32Array) => { let m = 0; const n = 4800; for (let i = 0; i + n < d.length; i += 480) { let s = 0; for (let k = i; k < i + n; k++) s += d[k] ** 2; m = Math.max(m, s / n); } return 10 * Math.log10(m); };
+  const fade = (dist: number) => 20 * Math.log10(SOUND.refDist / (SOUND.refDist + SOUND.rolloff * (Math.max(dist, SOUND.refDist) - SOUND.refDist)));
+  it('keeps a bell below a footstep at the same distance, and fades it in', () => {
+    expect(loudest(bell(48_000, 5)) + 20 * Math.log10(bellLevel(3))).toBeLessThan(loudest(footstep(48_000, 11)) - 2);
+    expect(bellLevel(1)).toBeLessThan(bellLevel(2)); expect(bellLevel(2)).toBeLessThan(bellLevel(3)); expect(bellLevel(50)).toBe(bellLevel(3));
+  });
+  it('keeps the farthest footstep within 10 dB of the nearest', () => expect(fade(SURVIVE.startDist) - fade(SURVIVE.tagDist)).toBeGreaterThan(-10));
+  it('starts every bell trial with footsteps alone, and never rings two bells together', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const r = new ShotRound('filter', 0, makeRng(seed));
+      let t = 0, begun = 0, last = { id: 0, at: -1e9 }, steps = 0;
+      while (!r.done) {
+        r.update(t += 1000 / 60);
+        if (r.phase === 'listen' && begun !== r.phaseAt) { begun = r.phaseAt; steps = 0; last = { id: 0, at: -1e9 }; }
+        for (const e of r.events.splice(0)) {
+          if (e.type !== 'sound') continue;
+          if (e.source.kind === 'walker') { steps++; continue; }
+          expect(steps).toBeGreaterThanOrEqual(2);
+          if (e.source.id !== last.id) expect(t - last.at).toBeGreaterThan(600);
+          last = { id: e.source.id, at: t };
+        }
+      }
+    }
+  });
+  it('plays the bell and the footsteps in turn on the round-two card, over and over', () => {
+    const p = new Preview('filter', 0, makeRng(1)), heard: string[] = [];
+    run(p, 0, (t) => { for (const e of p.events.splice(0)) if (e.type === 'sound') { expect(p.active(t)).toBe(e.source); if (heard.at(-1) !== e.source.kind) heard.push(e.source.kind); } return t > TIMING.previewMs * 3 - 50; });
+    expect(heard).toEqual(['bell', 'walker', 'bell', 'walker', 'bell', 'walker']);
   });
 });
 
@@ -134,6 +200,12 @@ describe('They’re coming', () => {
     expect(fifth.hitDeg!).toBeLessThan(first.hitDeg!);
     run(r, t, () => r.tags === 1);
     expect(r.pace).toBeLessThan(pace);
+  });
+  it('makes steps come faster as a walker gets closer, so fast really does mean close', () => {
+    expect(stepEvery(SURVIVE.tagDist)).toBeLessThan(stepEvery(6)); expect(stepEvery(6)).toBeLessThan(stepEvery(SURVIVE.startDist));
+    const r = new SurviveRound(0, makeRng(3)), at: number[] = [];
+    run(r, 0, (t) => { for (const e of r.events.splice(0)) if (e.type === 'sound') at.push(t); return r.tags === 1; });
+    expect(at.at(-1)! - at.at(-2)!).toBeLessThan((at[1] - at[0]) * 0.75);
   });
   it('has a short recharge, so clicking wildly does not work', () => {
     const r = new SurviveRound(0, makeRng(10));

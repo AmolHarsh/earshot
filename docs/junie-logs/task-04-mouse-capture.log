@@ -1,0 +1,119 @@
+Junie 26.12.2 (4327.11) (pid=29184): log file: /Users/amol/.junie/logs/log-2026-12-31_110949-pid-29184.log
+[Junie] Skipping project configuration in <copy of this project>/.junie because this directory is untrusted. Run 'junie' interactively to trust it, or pass '--trust-project' (JUNIE_TRUST_PROJECT=true).
+Authenticated successfully
+● Opened file
+.junie/guidelines.md
+The project guidelines were opened for review; they require type checking and tests before completion and prohibit committing.
+● Opened file
+.junie/tasks/04-mouse-capture.md
+The mouse-capture task specification was opened for review. No implementation or test results were reported.
+● Found "test/**/*.ts" 
+test/helpers.ts
+test/leaderboard.test.ts
+test/names.test.ts
+test/rounds.test.ts
+test/session.test.ts
+...
+4 files more
+● Found "src/**/*.ts" 
+src/audio/engine.ts
+src/audio/synth.ts
+src/booth/board-source.ts
+src/booth/channel.ts
+src/booth/leaderboard.ts
+...
+20 files more
+● Opened file
+tsconfig.json
+The TypeScript configuration enables strict checking and includes the source and test files.
+● Opened file
+package.json
+The package configuration includes Vitest as the test runner and provides test and TypeScript type-check scripts.
+● Opened file
+test/staff-shortcut.test.ts
+The staff shortcut test file was opened; it checks physical-key recognition and requires both Ctrl and Alt.
+● Opened file
+test/synth.test.ts
+The sound synthesis test file was opened; no changes or test results were reported.
+● Opened file
+vite.config.ts
+The Vite configuration was opened; no changes were made.
+● Edited files
+Created test/mouse-capture.test.ts
+Added tests for MouseCapture covering unsupported elements, successful and failed lock requests, browser lock events, late-lock cleanup, movement handling, timeout, and release behavior.
+! Running: npm test -- test/mouse-capture.test.ts
+● npm test -- test/mouse-capture.test.ts
+| > earshot@1.0.0 test
+| ...
+| Start at  11:10:37
+| Duration  645ms (transform 10ms, setup 0ms, collect 0ms, tests 0ms, environment 321ms, prepare 50ms)
+● Edited files
+Created src/input/mouse-capture.ts
+The mouse capture adapter was added, including shared capture attempts, guarded movement and lock-loss handling, and cleanup of late successful requests.
+! Running: npm run typecheck
+! Running: npm test -- test/mouse-capture.test.ts
+● npm run typecheck
+| > earshot@1.0.0 typecheck
+| ...
+| test/mouse-capture.test.ts(47,12): error TS2790: The operand of a 'delete' operator must be optional.
+| test/mouse-capture.test.ts(48,12): error TS2790: The operand of a 'delete' operator must be optional.
+● npm test -- test/mouse-capture.test.ts
+| > earshot@1.0.0 test
+| ...
+| Start at  11:10:55
+| Duration  551ms (transform 34ms, setup 0ms, collect 27ms, tests 8ms, environment 230ms, prepare 42ms)
+All 8 targeted mouse-capture tests passed.
+● Edited files
+Updated test/mouse-capture.test.ts
+The mouse-capture tests were updated to define the pointer-lock mock and use optional document-property casts during cleanup.
+● Edited files
+Updated src/input/mouse-capture.ts
+Updated mouse capture handling to track abandoned attempts and correctly clear or release late pointer-lock requests on success or failure.
+! Running: npm run typecheck
+! Running: npm test -- test/mouse-capture.test.ts
+● npm test -- test/mouse-capture.test.ts
+| > earshot@1.0.0 test
+| ...
+| Start at  11:11:14
+| Duration  675ms (transform 31ms, setup 0ms, collect 28ms, tests 9ms, environment 390ms, prepare 37ms)
+All 8 mouse-capture tests passed.
+● npm run typecheck
+| > earshot@1.0.0 typecheck
+| > tsc --noEmit
+Type checking completed successfully with no reported errors.
+! Running: npm run typecheck && npm test
+● npm run typecheck && npm test
+| > earshot@1.0.0 typecheck
+| ...
+| Start at  11:11:23
+| Duration  2.14s (transform 303ms, setup 0ms, collect 543ms, tests 1.95s, environment 4.24s, prepare 533ms)
+The full typecheck completed successfully, and all 59 tests across 9 test files passed.
+● Edited files
+Updated test/mouse-capture.test.ts
+Added assertions covering synchronous capture exceptions and a promise-backed lock that succeeds after release. The test file was updated.
+! Running: npm run typecheck && npm test
+● npm run typecheck && npm test
+| > earshot@1.0.0 typecheck
+| ...
+| Start at  11:11:38
+| Duration  2.40s (transform 497ms, setup 0ms, collect 854ms, tests 2.08s, environment 5.80s, prepare 624ms)
+Typechecking completed successfully, and all 60 tests passed.
+! Running: git status --short
+● git status --short
+| ?? .junie/tasks/04-mouse-capture.md
+| ...
+| ?? src/input/
+| ?? test/mouse-capture.test.ts
+The working tree contains four untracked items related to the mouse-capture task.
+● TASK RESULT
+Implemented mouse pointer capture as a standalone browser adapter and added coverage for supported/unsupported browsers, request outcomes, movement, release races, and timeout behavior.
+### Changes
+- Added `src/input/mouse-capture.ts` with coalesced capture requests, pointer-lock event handling, bounded movement callbacks, and safe late-lock release.
+- Added `test/mouse-capture.test.ts` with 9 focused tests.
+### Verification
+- `npm run typecheck && npm test` passed; 60 tests across 9 suites.
+### Notes
+- No commit was made and `npm run soak` was not run. Existing untracked task/log files were left untouched.
+# FILES
+Created test/mouse-capture.test.ts
+Created src/input/mouse-capture.ts

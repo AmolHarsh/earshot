@@ -8,11 +8,11 @@ import { LISTENERS, memorySaver, playRun } from './helpers';
 const make = (seed = 1) => { const saver = memorySaver(); return { saver, s: new Session({ save: saver.save, seed: () => seed }, 0) }; };
 
 describe('One booth visit', () => {
-  it('goes from the start screen through the warm-up and three rounds to a saved score, well under three minutes', () => {
+  it('goes from the start screen through the practice and three rounds to a saved score, in under three minutes', () => {
     const { s, saver } = make();
     const { t, result } = playRun(s, LISTENERS.firstTimer, 4, 0);
     expect(result).not.toBeNull();
-    expect(t).toBeLessThan(120_000);
+    expect(t).toBeLessThan(165_000);
     expect(result!.hearing.shots).toHaveLength(8);
     for (const c of 'Amol!') s.typeName(c, t);
     s.submit(t);
@@ -32,18 +32,28 @@ describe('One booth visit', () => {
     t = playRun(s, LISTENERS.secondTry, 6, t).t; s.submit(t);
     expect(saver.saved.map((x) => x.name)).toEqual(['CHRISTOPH', 'GUEST']);
   });
-  it('plays the bell before round two and an approaching walker before round three', () => {
+  it('keeps every round card up until the player clicks, and ignores a click left over from the last round', () => {
+    const { s } = make();
+    let t = 0;
+    s.start(t, 'duo');
+    s.fire(t += 200); expect(s.phase).toBe('intro');
+    for (let i = 0; i < 60 * 40; i++) { s.update(t += 1000 / 60); s.look(0, t); }
+    expect(s.phase).toBe('intro');
+    s.fire(t); expect([s.phase, s.kind]).toEqual(['play', 'locate']);
+  });
+  it('plays the bell next to the footsteps before round two, and an approaching walker before round three', () => {
     const { s } = make();
     const heard: Record<string, string[]> = {};
     let t = 0, near = 99;
     s.start(t);
     for (let i = 0; i < 60 * 200 && s.phase !== 'results'; i++) {
-      s.update(t += 1000 / 60); s.look(0, t);
+      s.update(t += 1000 / 60); s.look(s.check?.sources[0]?.az ?? 0, t);
+      if (s.phase === 'check' ? t - s.check!.phaseAt > 1000 : s.phase === 'intro' && t - s.phaseAt > 4200) s.fire(t);
       if (s.phase === 'intro') { for (const e of s.events) if (e.type === 'round' && e.event.type === 'sound') { (heard[s.kind] ??= []).push(e.event.source.kind); if (s.kind === 'survive') near = Math.min(near, e.event.source.dist); } }
       s.events.length = 0;
     }
     expect(heard.locate).toBeUndefined();
-    expect(new Set(heard.filter)).toEqual(new Set(['bell']));
+    expect(new Set(heard.filter)).toEqual(new Set(['bell', 'walker']));
     expect(heard.survive.length).toBeGreaterThan(5);
     expect(near).toBeLessThan(4);
   });
@@ -57,13 +67,15 @@ describe('One booth visit', () => {
   it('resets for the next fan when a player walks away mid-run', () => {
     const { s } = make();
     s.start(0); s.update(TIMING.roundIdleMs + 1);
+    expect(s.phase).toBe('check'); // still reading
+    s.update(TIMING.readIdleMs + 1);
     expect(s.phase).toBe('attract');
     expect(s.check).toBeNull();
   });
   it('still knows what a shot was aimed at when the picture stutters and the round has already ended', () => {
     const { s } = make();
-    s.start(0, 'duo');
-    let t = 0, seen = 0;
+    s.start(0, 'duo'); s.fire(1000);
+    let t = 1000, seen = 0;
     for (let i = 0; i < 60 * 120 && s.kind === 'locate'; i++) {
       s.update(t += 1000 / 60); s.look(0, t);
       const r = s.round;

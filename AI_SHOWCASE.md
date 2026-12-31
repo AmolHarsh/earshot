@@ -25,6 +25,8 @@ Then I played it myself, and the estimates turned out to be wrong. The pretend p
 
 The last round was still too hard for me after that. It now has at most two walkers at once, and its pace follows how the player is doing.
 
+The second real player found what my ear test had missed. It proved that you can hear *where* a step comes from, but never asked if it was loud enough. Measured, the bells were much louder than the footsteps, and the last round started too quietly. Both are fixed, and the ear test now checks loudness too ([what changed](docs/METHODOLOGY.md#what-the-second-player-changed)).
+
 Pretend players are good for finding mistakes. They do not replace people in headsets.
 
 ## Step 3: Give it hands and eyes
@@ -48,6 +50,8 @@ Every Junie job has three things in this repo: the [brief](.junie/tasks), the [p
 **Example: the staff headset check.** The brief asked for a volume slider and three buttons that play footsteps in the left ear, both ears or the right ear. Junie built it in one go, with tests, and ran the ear lab on its own work.
 
 Then the review measured the sound coming out of each button. Every side was correct, even with a player's headset set to "backwards". But pressing Left and then Right quickly played both at once, which would confuse the person using it to check a headset. That was fixed, and measured again.
+
+**Example: keeping the mouse in the game.** A player's pointer slid out of the full screen. Junie got [a brief](.junie/tasks/04-mouse-capture.md) for one small piece: the part that asks the browser for the mouse, with six rules for when the browser says no, says yes late or never answers. It wrote [the piece](src/input/mouse-capture.ts) and its tests in one go. The review found one gap: if the browser never answered once, every later try failed as well. That was fixed, with a test, and the other agent wired it into the game.
 
 **Example: the long booth test.** Junie wrote [the script](scripts/booth-soak.mjs) that plays the finished game in Chrome at 32 times normal speed, but its connection dropped before the full run. The other agent picked it up from there, and the first full run froze around visitor 30. When the picture stuttered right after a shot, the round could end before the game had drawn the answer, and one error stopped everything. That is rare at normal speed, and it is exactly what ruins a day at a booth. The cause is fixed, a test recreates the stutter, and a single bad frame can no longer stop the game. Results are in [docs/booth-soak.md](docs/booth-soak.md).
 

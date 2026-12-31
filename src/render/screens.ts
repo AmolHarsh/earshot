@@ -1,26 +1,29 @@
-import { CHECK, H, SURVIVE, TIMING, W } from '../config';
+import { CHECK, FILTER, H, SURVIVE, TIMING, W } from '../config';
 import type { BoardSource } from '../booth/board-source';
 import { coachTip } from '../core/coach';
 import { clamp, smooth } from '../core/math';
 import { MAX_NAME } from '../core/names';
-import { ShotRound, SurviveRound, type RoundKind, type Shot } from '../core/rounds';
+import { PREVIEW_AZ, PREVIEW_DIST, ShotRound, SurviveRound, type RoundKind, type Shot } from '../core/rounds';
 import { nextTier } from '../core/scoring';
 import type { Session } from '../core/session';
 import { hearingMap, mapKey } from './hearing-map';
+import { aimIcon, clickIcon, headphonesIcon, moveIcon, type Input } from './icons';
 import { HALF_FOV, project } from './storm';
 import { button, C, fitText, fmt, font, panel, roundRect, text, wrapText, type Hits } from './ui';
 
 export interface Frame { ctx: CanvasRenderingContext2D; now: number; session: Session; hits: Hits; board: BoardSource; yaw: number; soundOn: boolean; pops: Pop[]; input: Input }
-export type Input = 'mouse' | 'touch' | 'keys';
+export type { Input };
 const TURN: Record<Input, string> = { mouse: 'Move the mouse', touch: 'Drag', keys: 'Hold an arrow key' };
 const SHOOT: Record<Input, string> = { mouse: 'click', touch: 'tap', keys: 'press space' };
+const capital = (w: string) => w[0].toUpperCase() + w.slice(1);
 /** A short message floating over a spot in the world, e.g. "+430" where a walker was stopped. */
 export interface Pop { az: number; dist: number; label: string; color: string; at: number }
 
-export const ROUND_TEXT: Record<RoundKind, { title: string; line: string; hint: string }> = {
-  locate: { title: 'Find them', line: 'One at a time, by ear. Closer scores more.', hint: 'Turn until both ears sound the same' },
-  filter: { title: 'Ignore the bell', line: 'That’s the bell. Only footsteps count.', hint: 'Only footsteps count' },
-  survive: { title: 'They’re coming', line: 'Loud and fast means close. Stop the closest first.', hint: '' },
+/** `line` is what to do, `more` is the one thing that helps. */
+export const ROUND_TEXT: Record<RoundKind, { title: string; line: string; more: string }> = {
+  locate: { title: 'Find them', line: 'One at a time. Turn to the footsteps and shoot.', more: 'Keep your eyes open: lightning shows how close you were.' },
+  filter: { title: 'Ignore the bell', line: 'Now a bell rings too. Shoot only at the footsteps.', more: '' },
+  survive: { title: 'They’re coming', line: 'Turn and shoot before they reach you.', more: 'Louder and faster means closer. Closest first.' },
 };
 export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 export function shotWord(s: Shot): string {
@@ -106,21 +109,42 @@ function answer(f: Frame, aim: number, az: number, word: string, detail: string,
   message(ctx, word, detail, color);
 }
 
-function topBar(f: Frame, title: string, step: number, steps: number) {
-  const { ctx, session: s } = f;
-  text(ctx, title, 64, 84, 40, { weight: 800, shadow: true });
+function pips(ctx: CanvasRenderingContext2D, step: number, steps: number) {
   for (let i = 0; i < steps; i++) {
     ctx.save(); ctx.globalAlpha = i < step ? 1 : i === step ? 0.9 : 0.28; ctx.fillStyle = i < step ? C.cyan : C.white;
     roundRect(ctx, 64 + i * 46, 108, 36, 8, 4); ctx.fill(); ctx.restore();
   }
+}
+
+function topBar(f: Frame, title: string, step: number, steps: number) {
+  const { ctx, session: s } = f;
+  text(ctx, title, 64, 84, 40, { weight: 800, shadow: true });
+  pips(ctx, step, steps);
   text(ctx, fmt(s.score), W - 64, 92, 60, { align: 'right', weight: 800, shadow: true });
   if (s.mode === 'duo') text(ctx, 'With a caller', W - 64, 134, 28, { align: 'right', weight: 600, color: C.amber, shadow: true });
 }
 
-function caption(ctx: CanvasRenderingContext2D, s: string, y = H - 84, px = 40) {
+function caption(ctx: CanvasRenderingContext2D, s: string, y = H - 84, px = 40, color: string = C.white) {
   ctx.save(); ctx.font = font(px, 600); const w = ctx.measureText(s).width + 110; ctx.restore();
   panel(ctx, W / 2 - w / 2, y - px * 1.18, w, px * 1.75, px * 0.88, 'rgba(4,8,20,0.58)');
-  text(ctx, s, W / 2, y, px, { align: 'center', weight: 600 });
+  text(ctx, s, W / 2, y, px, { align: 'center', weight: 600, color });
+}
+
+/** What to have ready, as three small moving pictures. */
+function needs(ctx: CanvasRenderingContext2D, now: number) {
+  const cells: [typeof aimIcon, string, string][] = [
+    [headphonesIcon, 'Headphones on', 'Speakers won’t work'],
+    [moveIcon, 'Use a mouse', 'Trackpads are harder'],
+    [aimIcon, 'Turn, then click', 'Point at the footsteps'],
+  ];
+  const w = 440, x0 = W / 2 - w * 1.5 - 20;
+  cells.forEach(([icon, a, b], i) => {
+    const x = x0 + i * (w + 20);
+    panel(ctx, x, 496, w, 140, 26, 'rgba(4,8,20,0.62)');
+    icon(ctx, x + 74, 566, 78, now);
+    text(ctx, a, x + 142, 560, 35, { weight: 800 });
+    text(ctx, b, x + 142, 600, 26, { weight: 600, color: C.dim });
+  });
 }
 
 export function drawAttract(f: Frame) {
@@ -130,53 +154,103 @@ export function drawAttract(f: Frame) {
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   wordmark(ctx, W / 2, 330, 196, 'center');
   text(ctx, 'The crowd can see. You can only hear.', W / 2, 424, 58, { align: 'center', weight: 600, shadow: true });
+  needs(ctx, now);
   const pulse = 1 + Math.sin(now / 420) * 0.012;
   ctx.save(); ctx.translate(W / 2, 742); ctx.scale(pulse, pulse); ctx.translate(-W / 2, -742);
-  button(ctx, hits, 'solo', 'Headset on, click to play', W / 2 - 360, 682, 720, 120, { primary: true, px: 46 });
+  button(ctx, hits, 'solo', 'Click to play', W / 2 - 360, 682, 720, 120, { primary: true, px: 50 });
   ctx.restore();
-  button(ctx, hits, 'duo', 'Too loud here? Play with a friend calling', W / 2 - 330, 832, 660, 76, { px: 30 });
+  button(ctx, hits, 'skip', 'Played before? Skip the practice', W / 2 - 630, 832, 610, 76, { px: 29 });
+  button(ctx, hits, 'duo', 'Too loud here? Play with a friend calling', W / 2 + 20, 832, 610, 76, { px: 29 });
   const top = board.today(1, 'solo')[0], ears = board.bestEarsToday();
   const line = top ? `Today’s best: ${top.name}  ${fmt(top.score)}${ears ? `     Sharpest ears: ${ears.name}  ${ears.avgError.toFixed(1)}°` : ''}` : 'Nobody has played today. Set the first score.';
   text(ctx, line, W / 2, 1000, 34, { align: 'center', weight: 600, color: C.dim });
 }
 
+/** The picture of a click, right under the crosshair: the moment to do it is now. */
+function clickNow(f: Frame) { clickIcon(f.ctx, f.input, W / 2, H / 2 + 172, 130, f.now); }
+
 export function drawCheck(f: Frame) {
   const { ctx, session: s, now } = f, c = s.check;
   if (!c) return;
+  const shoot = SHOOT[f.input], turn = TURN[f.input];
   compass(ctx, f.yaw);
-  text(ctx, 'Warm-up', 64, 84, 40, { weight: 800, shadow: true });
-  if (c.phase === 'meet') {
-    const rel = c.sources[0].az - f.yaw, facing = Math.abs(rel) <= CHECK.meetDeg;
-    gapLine(ctx, W / 2, project(c.sources[0].az, 6, f.yaw, W, H)?.x ?? (rel < 0 ? -80 : W + 80));
+  text(ctx, 'Practice', 64, 84, 40, { weight: 800, shadow: true });
+  pips(ctx, c.step - 1, 3);
+  text(ctx, 'No points yet', W - 64, 84, 34, { align: 'right', weight: 600, color: C.dim, shadow: true });
+  if (c.phase === 'meet' || c.phase === 'guide') {
+    // step one: the walker is in plain sight. Step two: the fog hides it, and the meter is the only help on screen.
+    const seen = c.phase === 'meet', rel = c.sources[0].az - f.yaw, facing = Math.abs(rel) <= CHECK.meetDeg, early = now - c.earlyAt < 1500;
+    if (seen) gapLine(ctx, W / 2, project(c.sources[0].az, 6, f.yaw, W, H)?.x ?? (rel < 0 ? -80 : W + 80));
     reticle(ctx, W / 2, null);
-    message(ctx, facing ? `Now ${SHOOT[f.input]}` : c.early ? 'Not quite' : 'Hear the footsteps?', facing ? 'You’re facing them' : `${TURN[f.input]} to put them in the middle`, facing ? C.mint : C.white);
+    if (facing) { message(ctx, `Now ${shoot}`, seen ? 'You’re facing them' : 'The same in both ears: they’re straight ahead', C.mint); clickNow(f); }
+    else if (early) message(ctx, 'Not yet', seen ? `Put them in the middle, then ${shoot}` : `Turn until both ears are the same, then ${shoot}`, C.coral);
+    else message(ctx, seen ? 'Hear the footsteps?' : 'Where are they now?', seen ? `${turn} to put them in the middle` : `${turn} toward the louder ear`);
     earMeter(ctx, rel);
     return;
   }
-  if (c.phase === 'fog') return message(ctx, c.met ? 'That’s it' : 'Ready?', 'Here comes the fog. Find the next one by ear.', C.mint);
+  if (c.phase === 'fog') {
+    return c.step === 2 ? message(ctx, 'That’s it', 'Now the fog hides them. Your eyes can’t help, only your ears.', C.mint)
+      : message(ctx, 'Welcome back', 'One quick check: find the footsteps by ear.', C.mint);
+  }
   if (c.phase === 'listen') {
     reticle(ctx, W / 2, null);
-    message(ctx, c.tries ? 'Try again' : 'Where are they now?', now - c.phaseAt > 6500 ? 'No sound? Check the headset is plugged in, or ask the crew' : `Turn until both ears sound the same, then ${SHOOT[f.input]}`);
+    message(ctx, c.tries ? 'Try again' : 'Now by ear alone', `Turn until both ears sound the same, then ${shoot}`);
+    caption(ctx, now - c.phaseAt > 9000 ? 'Hear nothing? Check the headphones are plugged in and the sound is on' : 'Too quiet? Turn your volume up now. This is as faint as they get.');
     return;
   }
   const l = c.last!;
-  const [word, detail] = l.result === 'pass' ? ['Got it', 'That’s the whole game'] : l.result === 'flipped' ? ['Headset is on backwards', 'No problem, we swapped it for you']
-    : l.result === 'retry' ? ['Other side', 'Turn until it sounds the same in both ears'] : ['Let’s play', 'Turn until it sounds the same in both ears'];
-  answer(f, l.aim, l.az, word, detail, l.result === 'pass' || l.result === 'flipped' ? 1 : 0.5);
+  const [word, detail] = l.result === 'guided' ? ['Got it', 'Once more, without the meter. This one is far away.'] : l.result === 'pass' ? ['Got it', `That’s the whole game: listen, turn, ${shoot}`]
+    : l.result === 'flipped' ? ['Headset is on backwards', 'No problem, we swapped it for you']
+      : l.result === 'retry' ? ['Other side', 'Turn until it sounds the same in both ears'] : ['Let’s play', 'Turn until it sounds the same in both ears'];
+  answer(f, l.aim, l.az, word, detail, l.result === 'pass' || l.result === 'flipped' || l.result === 'guided' ? 1 : 0.5);
 }
 
+/** A round card. It says what to do and plays what is coming, and stays until the player clicks. */
 export function drawIntro(f: Frame) {
-  const { ctx, session: s, now } = f, k = (now - s.phaseAt) / TIMING.introMs, t = ROUND_TEXT[s.kind];
-  const inn = smooth(k * 6), out = 1 - smooth((k - 0.88) * 9);
-  ctx.save(); ctx.globalAlpha = inn * out;
-  scrim(ctx, s.preview ? 0.12 : 0.34);
-  const y = s.preview ? 170 : 400; // a preview needs the middle of the picture
+  const { ctx, session: s, now } = f, age = now - s.phaseAt, t = ROUND_TEXT[s.kind], p = s.preview, shoot = SHOOT[f.input];
+  ctx.save(); ctx.globalAlpha = smooth(age / 400);
+  scrim(ctx, p ? 0.12 : 0.34);
+  const y = p ? 112 : 330; // a preview needs the middle of the picture
   text(ctx, `Round ${s.roundIndex + 1} of 3`, W / 2, y, 38, { align: 'center', weight: 700, color: C.cyan, shadow: true });
-  text(ctx, t.title, W / 2, y + 140, 150, { align: 'center', weight: 800, shadow: true });
-  text(ctx, t.line, W / 2, y + 230, 48, { align: 'center', weight: 600, color: C.white, shadow: true });
-  ctx.fillStyle = C.faint; roundRect(ctx, W / 2 - 200, 1010, 400, 8, 4); ctx.fill();
-  ctx.fillStyle = C.cyan; roundRect(ctx, W / 2 - 200, 1010, 400 * clamp(k, 0, 1), 8, 4); ctx.fill();
+  text(ctx, t.title, W / 2, y + 126, 132, { align: 'center', weight: 800, shadow: true });
+  const duo = s.mode === 'duo' && s.kind === 'locate';
+  text(ctx, (duo ? 'Your caller can see them. Turn to the hour they shout, then shoot.' : t.line).replace('shoot', shoot).replace('Shoot', capital(shoot)), W / 2, y + 208, 48, { align: 'center', weight: 700, shadow: true });
+  if (t.more) text(ctx, t.more, W / 2, y + 268, 38, { align: 'center', weight: 600, color: C.dim, shadow: true });
+  if (p && s.kind === 'filter') {
+    const on = p.active(now).kind;
+    for (const [kind, az, tall, label, color] of [['bell', -PREVIEW_AZ, 1.45, 'Bell: ignore it', C.mint], ['walker', PREVIEW_AZ, 2.25, `Footsteps: ${shoot}`, C.amber]] as const) {
+      const q = project(az, PREVIEW_DIST, f.yaw, W, H);
+      if (q) text(ctx, label, q.x, q.foot - q.pxPerM * tall - 20, 44, { align: 'center', weight: 800, color, alpha: on === kind ? 1 : 0.45, shadow: true });
+    }
+  }
+  if (age > TIMING.cardMinMs) {
+    const label = `${capital(shoot)} when you’re ready`;
+    ctx.save(); ctx.globalAlpha *= smooth((age - TIMING.cardMinMs) / 300);
+    panel(ctx, W / 2 - 330, 932, 660, 104, 52, 'rgba(4,8,20,0.72)');
+    clickIcon(ctx, f.input, W / 2 - 258, 984, 66, now);
+    text(ctx, label, W / 2 + 44, 998, 42, { align: 'center', weight: 700 });
+    ctx.restore();
+  }
   ctx.restore();
+}
+
+/** The mouse was let go mid-run: nothing moves until the player is back. */
+export function drawPaused(f: Frame) {
+  const { ctx } = f;
+  scrim(ctx, 0.72);
+  text(ctx, 'Paused', W / 2, 470, 150, { align: 'center', weight: 800 });
+  clickIcon(ctx, 'mouse', W / 2, 620, 130, performance.now());
+  text(ctx, 'Click to carry on', W / 2, 770, 54, { align: 'center', weight: 700 });
+}
+
+/** One line of help while listening. It never says where anyone is, only what to do. */
+function playHint(f: Frame, r: ShotRound): string {
+  const shoot = SHOOT[f.input], twoBells = r.kind === 'filter' && FILTER.bells[r.trial] > 1;
+  if (r.phase === 'gap') return twoBells ? 'Two bells this time. Ignore both.' : '';
+  if (r.timeLeft(f.now) < 0.4) return `${capital(shoot)} where you think they are`;
+  if (r.trial > 0 && !r.shots[r.trial - 1].timedOut) return twoBells ? 'Two bells this time. Ignore both.' : '';
+  if (f.session.mode === 'duo') return `Turn to the hour your caller shouts, then ${shoot}`;
+  return r.kind === 'filter' ? `Only footsteps count. Turn to them, then ${shoot}` : `Turn until both ears sound the same, then ${shoot}`;
 }
 
 export function drawPlay(f: Frame) {
@@ -187,14 +261,16 @@ export function drawPlay(f: Frame) {
     topBar(f, ROUND_TEXT[r.kind].title, r.trial, r.trials);
     if (r.phase === 'reveal' && r.last) {
       const e = Math.round(Math.abs(r.last.error));
-      answer(f, r.last.aim, r.last.az, shotWord(r.last), r.last.timedOut ? 'It was right there' : `${e}° off   +${fmt(r.last.points)}`, r.last.timedOut || r.last.fooled ? 0 : clamp(1 - e / 40, 0, 1) ** 1.2);
+      answer(f, r.last.aim, r.last.az, shotWord(r.last), r.last.timedOut ? `You didn’t ${SHOOT[f.input]} in time. It was right there.` : `${e}° off   +${fmt(r.last.points)}`, r.last.timedOut || r.last.fooled ? 0 : clamp(1 - e / 40, 0, 1) ** 1.2);
     } else {
       reticle(ctx, W / 2, r.phase === 'listen' ? r.timeLeft(now) : null, r.phase === 'listen');
-      if (r.trial === 0 && r.phase === 'listen') caption(ctx, s.mode === 'duo' ? 'Your caller can see them. Turn to the hour they shout.' : ROUND_TEXT[r.kind].hint);
+      const hint = playHint(f, r);
+      if (hint) caption(ctx, hint, undefined, undefined, hint.startsWith(capital(SHOOT[f.input])) ? C.amber : C.white);
     }
   } else if (r instanceof SurviveRound) {
     topBar(f, ROUND_TEXT.survive.title, r.hits + r.tags, SURVIVE.walkers);
     reticle(ctx, W / 2, null, r.ready(now));
+    if (r.hits === 0 && r.sources.length) caption(ctx, `Someone is coming. Turn to them and ${SHOOT[f.input]}.`, H - 190);
     const left = Math.ceil(r.timeLeftMs(now) / 1000);
     text(ctx, String(left), W / 2, H - 76, 72, { align: 'center', weight: 800, shadow: true, color: left <= 5 ? C.coral : C.white });
   }
