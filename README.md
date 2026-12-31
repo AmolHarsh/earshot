@@ -1,6 +1,6 @@
 # Earshot
 
-**The crowd can see. You can only hear.**
+**Find the people walking in the fog, just by listening.**
 
 A two-minute game for an esports event booth. You put on the headset and stand inside a storm cloud. All you see is fog. Somewhere around you, footsteps. Turn until they are dead ahead, click, and lightning shows how close you were. Behind you, a big screen shows the crowd everything you can't see.
 

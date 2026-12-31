@@ -2,7 +2,7 @@
   "name": "earshot",
   "version": "1.0.0",
   "private": true,
-  "description": "Earshot: find them by ear. A two-minute 3D-hearing game for an esports event booth. Offline, with a live crowd screen and leaderboard.",
+  "description": "Find the people walking in the fog, just by listening. A two-minute game for an esports event booth.",
   "type": "module",
   "license": "MIT",
   "scripts": {
