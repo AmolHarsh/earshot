@@ -26,7 +26,7 @@ It also makes a better booth. In most booth games the crowd watches someone else
 
 ## How it plays
 
-1. **Practice.** Three short steps, no points. You see a walker and hear the steps change as you turn to face it. Then the fog closes, and a meter for each ear helps you find the next one. Then you do it by ear alone. It waits for you: nothing moves on until you have turned and clicked. The last answer is also a headset check: point at the mirror image twice and the game knows the headset is on backwards, and swaps the sides for you.
+1. **Practice.** Three short steps, no points. You see a walker and hear the steps change as you turn to face it. Then the fog closes, and a meter for each ear helps you find the next one. Then you do it by ear alone. The first two wait until you have turned and clicked. The last answer is also a headset check: point at the mirror image twice and the game knows the headset is on backwards, and swaps the sides for you.
 2. **Find them.** One walker at a time. Look at the sound and click.
 3. **Ignore the bell.** You hear the bell and the footsteps in turn, then both together in the fog. Only footsteps count.
 4. **They're coming.** Thirty seconds, up to ten walkers, never more than two at once. It speeds up as you stop them and eases off when one gets through. Louder and faster means closer.

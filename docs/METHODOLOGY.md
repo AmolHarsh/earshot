@@ -16,7 +16,7 @@ Take away the player's eyes and give them to the crowd. The player hears footste
 | Every shot shows the answer | You learn from the gap between where you pointed and where it was. The lightning makes that the best moment of the game, not a statistic. |
 | Walkers only appear in the front half | Front and back are easy to mix up on headphones. Leaving out the back keeps every answer fair. |
 | See first, then hear | The practice shows a walker while you hear it, then takes away the picture, then the meter. It came from the first two players (below). |
-| Nothing moves on until you click | Clicking is half of the game, so the practice cannot be finished without it, and every round waits until you are ready. |
+| The practice and every round wait for a click | Clicking is half of the game, so the first two practice steps cannot be passed without it, and every round waits until you are ready. |
 | The last practice step is as far away as any walker in the game | If you can hear that one, your volume is right for everything after it. It is also the headset check. |
 | The headset check is part of playing | It finds a swapped headset, the one mistake that would ruin the whole run. |
 | One headline number, in degrees | "My ears miss by 6°" is easy to say and easy to beat. |
