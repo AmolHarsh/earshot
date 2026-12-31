@@ -1,6 +1,10 @@
+import type { Gait } from '../config';
 import { project } from './storm';
 
-export interface Figure { kind: 'walker' | 'bell'; az: number; dist: number; glow: number; hit?: number }
+export interface Figure { kind: 'walker' | 'bell'; az: number; dist: number; glow: number; hit?: number; gait?: Gait }
+
+/** Width and height next to an ordinary walker, so what you see fits what you heard. */
+export const BUILD: Record<Gait, readonly [number, number]> = { boots: [1, 1], light: [0.76, 0.86], heavy: [1.42, 1.1] };
 
 /** Draws the walkers and bells the lightning reveals. Original characters: hooded storm walkers with a single lamp for a face. */
 export class Figures {
@@ -19,6 +23,7 @@ export class Figures {
       c.save();
       c.translate(p.x, p.foot);
       c.scale(p.pxPerM, p.pxPerM);
+      if (f.kind === 'walker') c.scale(...BUILD[f.gait ?? 'boots']);
       if (f.kind === 'walker') walker(c, now, f.glow, f.hit ?? 0); else bellBuoy(c, now, f.glow);
       c.restore();
     }

@@ -1,4 +1,5 @@
 import { makeRng, range } from '../core/math';
+import type { Gait } from '../config';
 
 /**
  * Every sound in Earshot is generated from maths: no audio files, nothing to license, nothing to download.
@@ -25,6 +26,13 @@ function normalise(d: Float32Array, peak: number) {
   if (m > 0) for (let i = 0; i < d.length; i++) d[i] *= peak / m;
   return d;
 }
+/** Same energy in every version, so one step never jumps out as louder than the last. */
+function evenOut(d: Float32Array, energy: number) {
+  let e = 0;
+  for (const v of d) e += v * v;
+  if (e > 0) for (let i = 0; i < d.length; i++) d[i] *= Math.sqrt(energy / e);
+  return d;
+}
 function mixNoise(out: Float32Array, sr: number, rng: () => number, at: number, decay: number, amp: number, hp: number, lp: number) {
   const start = Math.floor(at * sr);
   const n = Math.min(out.length - start, Math.floor(decay * 7 * sr));
@@ -46,11 +54,56 @@ function mixMode(out: Float32Array, sr: number, at: number, freq: number, decay:
   }
 }
 
+/** Something dragged over the deck: noise that swells and dies away. */
+function mixScrape(out: Float32Array, sr: number, rng: () => number, at: number, duration: number, amp: number, hp: number, lp: number) {
+  const start = Math.floor(at * sr), n = Math.min(out.length - start, Math.floor(duration * sr));
+  if (n <= 0) return;
+  const d = new Float32Array(n);
+  const rise = range(rng, 0.018, 0.028), decay = range(rng, 0.085, 0.12);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const env = Math.min(1, t / rise) * Math.exp(-t / decay);
+    d[i] = (rng() * 2 - 1) * env;
+  }
+  highpass(d, sr, hp); lowpass(d, sr, lp);
+  for (let i = 0; i < n; i++) out[start + i] += d[i] * amp;
+}
+
+/** Short sounds seem quieter than long ones, so the tap gets just enough to match the boots. */
+const LIGHT_ENERGY = 0.00078;
+
+/** One hard heel on metal: a clack, not a tick. Most of it sits around 1 to 5 kHz, because more above that is tiring to listen to. */
+function lightFootstep(sr: number, seed: number) {
+  const rng = makeRng(seed);
+  const out = new Float32Array(Math.floor(sr * 0.18));
+  mixNoise(out, sr, rng, 0, 0.007, 1.5, 1800, 8000);
+  for (const [f, d, a] of [[640, 0.032, 0.24], [1480, 0.0272, 0.24], [2550, 0.024, 0.27], [3900, 0.0208, 0.27], [5400, 0.016, 0.16]]) mixMode(out, sr, 0, f * range(rng, 0.95, 1.05), d, a);
+  return evenOut(out, sr * LIGHT_ENERGY);
+}
+
+/** A thud, then the other foot dragged over the deck. */
+function heavyFootstep(sr: number, seed: number) {
+  const rng = makeRng(seed);
+  const out = new Float32Array(Math.floor(sr * 0.4));
+  mixMode(out, sr, 0, range(rng, 78, 105), 0.125, 0.9, 0.35, 0.0012);
+  mixNoise(out, sr, rng, 0, 0.014, 1.25, 55, 950);
+  mixMode(out, sr, 0, range(rng, 270, 360), 0.09, 0.43, 0.12);
+  mixMode(out, sr, 0, range(rng, 680, 850), 0.074, 0.27, 0.08);
+  mixScrape(out, sr, rng, 0.035, range(rng, 0.19, 0.23), 1.05, 1800, 9000);
+  mixScrape(out, sr, rng, 0.035, range(rng, 0.19, 0.23), 0.58, 240, 1450);
+  mixMode(out, sr, 0.035, range(rng, 3400, 3900), 0.075, 0.14);
+  mixMode(out, sr, 0.035, range(rng, 5200, 5900), 0.052, 0.1);
+  for (let i = Math.floor(sr * 0.34); i < out.length; i++) out[i] *= 1 - (i - sr * 0.34) / (out.length - sr * 0.34);
+  return normalise(out, 0.6);
+}
+
 /**
  * A boot on a metal deck: heel, then toe. Bright, sharp edges on purpose: the ear finds direction from the tiny
  * time gap between the two ears (low notes) and the shadow of the head (high notes), so a step needs both.
  */
-export function footstep(sr: number, seed: number): Float32Array {
+export function footstep(sr: number, seed: number, gait: Gait = 'boots'): Float32Array {
+  if (gait === 'light') return lightFootstep(sr, seed);
+  if (gait === 'heavy') return heavyFootstep(sr, seed);
   const rng = makeRng(seed);
   const out = new Float32Array(Math.floor(sr * 0.3));
   const toe = range(rng, 0.075, 0.1);

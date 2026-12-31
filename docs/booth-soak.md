@@ -6,7 +6,7 @@
 - CPU: Apple M5 Max
 - Visits: 120
 - Time scale: 32x
-- Wall time: 4m 45s
+- Wall time: 4m 44s
 
 ## Mix of endings
 
@@ -23,13 +23,13 @@
 
 | Visits | JS heap (MB) | DOM nodes | JS event listeners | Saved scores |
 |---:|---:|---:|---:|---:|
-| 20 | 1.63 | 146 | 35 | 15 |
-| 40 | 1.66 | 146 | 35 | 30 |
-| 60 | 1.73 | 146 | 35 | 48 |
-| 80 | 1.74 | 146 | 35 | 63 |
-| 100 | 1.75 | 146 | 35 | 78 |
-| 120 | 1.77 | 146 | 35 | 96 |
+| 20 | 1.67 | 146 | 35 | 15 |
+| 40 | 1.71 | 146 | 35 | 30 |
+| 60 | 1.77 | 146 | 35 | 48 |
+| 80 | 1.79 | 146 | 35 | 63 |
+| 100 | 1.79 | 146 | 35 | 78 |
+| 120 | 1.81 | 146 | 35 | 96 |
 
 ## Verdict
 
-Across 120 browser visits, every visit returned to the clean start screen and the crowd tab reported no page errors. After forced garbage collection, JavaScript heap samples ranged from 1.63 to 1.77 MB, DOM nodes from 146 to 146, event listeners from 35 to 35, and saved scores from 15 to 96.
+Across 120 browser visits, every visit returned to the clean start screen and the crowd tab reported no page errors. After forced garbage collection, JavaScript heap samples ranged from 1.67 to 1.81 MB, DOM nodes from 146 to 146, event listeners from 35 to 35, and saved scores from 15 to 96.

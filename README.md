@@ -29,7 +29,7 @@ It also makes a better booth. In most booth games the crowd watches someone else
 1. **Practice.** Three short steps, no points. You see a walker and hear the steps change as you turn to face it. Then the fog closes, and a meter for each ear helps you find the next one. Then you do it by ear alone. The first two wait until you have turned and clicked. The last answer is also a headset check: point at the mirror image twice and the game knows the headset is on backwards, and swaps the sides for you.
 2. **Find them.** One walker at a time. Look at the sound and click.
 3. **Ignore the bell.** You hear the bell and the footsteps in turn, then both together in the fog. Only footsteps count.
-4. **They're coming.** Thirty seconds, up to ten walkers, never more than two at once. It speeds up as you stop them and eases off when one gets through. Louder and faster means closer.
+4. **They're coming.** Thirty seconds, up to ten walkers, never more than two at once. It speeds up as you stop them and eases off when one gets through. Louder and faster means closer. They walk in three different ways (boots, a light tap, a heavy dragging foot), and two at once never sound alike.
 
 Each round starts when you click, so there is time to read.
 
@@ -67,7 +67,7 @@ npm run booth
 
 ## How we know the sound works
 
-`npm run ears` renders the game's real 3D footsteps in Chrome and measures them the way two ears would. Then a player with no eyes gets only those two ear signals and has to find the walker. After three footsteps it was within 1° in all 40 tries. People are less exact than that, but it shows the direction really is in the sound. It also checks loudness: the farthest footstep stays within 10 dB of the nearest, and a bell never drowns the step beside it.
+`npm run ears` renders the game's real 3D footsteps in Chrome and measures them the way two ears would. Then a player with no eyes gets only those two ear signals and has to find the walker. After three footsteps it was within 1° in all 40 tries. The same test runs for each of the three kinds of footsteps from the farthest distance, where the worst of 120 tries missed by 1.3°. People are less exact than that, but it shows the direction really is in the sound. It also checks loudness: the farthest footstep stays within 10 dB of the nearest, and a bell never drowns the step beside it.
 
 `npm test` covers the rules, scoring, leaderboard and sounds, and plays 1,000 pretend visitors in a row.
 

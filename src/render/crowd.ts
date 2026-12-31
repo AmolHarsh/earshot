@@ -10,6 +10,8 @@ import { C, fitText, fmt, panel, roundRect, text } from './ui';
 const CX = 676, CY = 930, R = 566, RANGE = 15;
 const rad = (d: number) => ((d - 90) * Math.PI) / 180;
 const STALE_MS = 4000;
+/** A light walker is a small dot, a heavy one a big dot. */
+const DOT = { boots: 19, light: 13, heavy: 27 } as const;
 
 /**
  * The big screen facing the crowd: everything the player cannot see. Works with no player window open too
@@ -76,7 +78,7 @@ export class CrowdScreen {
       if (age < 1) for (const k of [0, 0.28]) { const a = age - k; if (a <= 0) continue; ctx.strokeStyle = `rgba(${col},${0.75 * (1 - a)})`; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, 18 + a * 78, 0, 7); ctx.stroke(); }
       ctx.save(); ctx.translate(x, y); ctx.fillStyle = `rgb(${col})`;
       if (bell) { ctx.beginPath(); ctx.moveTo(-6, -20); ctx.bezierCurveTo(-20, -12, -12, 6, -22, 16); ctx.lineTo(22, 16); ctx.bezierCurveTo(12, 6, 20, -12, 6, -20); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.arc(0, 21, 6, 0, 7); ctx.fill(); }
-      else { ctx.shadowColor = 'rgba(255,180,84,0.8)'; ctx.shadowBlur = 24; ctx.beginPath(); ctx.arc(0, 0, 19, 0, 7); ctx.fill(); }
+      else { ctx.shadowColor = 'rgba(255,180,84,0.8)'; ctx.shadowBlur = 24; ctx.beginPath(); ctx.arc(0, 0, DOT[q.gait], 0, 7); ctx.fill(); }
       ctx.restore();
       if (s.mode === 'duo' && !bell) text(ctx, clockCall(q.az), x, y - 44, 44, { align: 'center', weight: 800, color: C.amber, shadow: true });
       else if (bell) text(ctx, 'bell', x, y + 60, 26, { align: 'center', weight: 600, color: C.mint });

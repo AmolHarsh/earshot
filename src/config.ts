@@ -58,6 +58,10 @@ export const FILTER = {
   bellAfterMs: 900, bellEveryMs: 1500,
 } as const;
 
+/** How a walker walks, so two at once can be told apart by ear: heel and toe, one quick light tap, or a heavy thud with a dragging foot. */
+export const GAITS = ['boots', 'light', 'heavy'] as const;
+export type Gait = (typeof GAITS)[number];
+
 /**
  * The last round follows the player. It starts calm, speeds up as walkers are stopped, and eases off when one gets through.
  * Each pair below runs from the calm start to full pace.

@@ -1,6 +1,6 @@
 import { bellLevel } from '../src/audio/engine';
 import { bell, footstep } from '../src/audio/synth';
-import { SOUND, SURVIVE } from '../src/config';
+import { SOUND, SURVIVE, type Gait } from '../src/config';
 
 const SR = 48_000;
 
@@ -45,16 +45,16 @@ const ild = (l: Float32Array, r: Float32Array) => 10 * Math.log10(energy(r) / en
     return { steps: rows, bellAt4m: +(10 * Math.log10(energy(l) + energy(r))).toFixed(1) };
   },
   /** A player with no eyes: it only gets the two ear signals, turns towards the earlier ear, and fires after `steps` steps. */
-  async blindBot(trials: number, steps: number, dist = 6) {
+  async blindBot(trials: number, steps: number, dist = 6, gait: Gait = 'boots') {
     const errs: number[] = [];
     let s = 12345; const rnd = () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296);
     for (let t = 0; t < trials; t++) {
       const az = Math.round(rnd() * 160 - 80); let yaw = 0;
-      for (let k = 0; k < steps; k++) { const [l, r] = await hear(az, yaw, dist, 100 + t * 10 + k); yaw += Math.max(-60, Math.min(60, itd(l, r) / 9)); yaw = Math.max(-95, Math.min(95, yaw)); }
+      for (let k = 0; k < steps; k++) { const [l, r] = await hear(az, yaw, dist, 100 + t * 10 + k, (sr, seed) => footstep(sr, seed, gait)); yaw += Math.max(-60, Math.min(60, itd(l, r) / 9)); yaw = Math.max(-95, Math.min(95, yaw)); }
       errs.push(Math.abs(yaw - az));
     }
     errs.sort((a, b) => a - b);
-    return { trials, steps, dist, medianDeg: +errs[Math.floor(errs.length / 2)].toFixed(1), p90Deg: +errs[Math.floor(errs.length * 0.9)].toFixed(1), worstDeg: +errs[errs.length - 1].toFixed(1) };
+    return { gait, trials, steps, dist, medianDeg: +errs[Math.floor(errs.length / 2)].toFixed(1), p90Deg: +errs[Math.floor(errs.length * 0.9)].toFixed(1), worstDeg: +errs[errs.length - 1].toFixed(1) };
   },
   async bellCues() { const rows = []; for (const az of [-60, -20, 20, 60]) { const [l, r] = await hear(az, 0, 6, 3, bell); rows.push({ az, ildDb: +ild(l, r).toFixed(1) }); } return rows; },
 };

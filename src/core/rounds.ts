@@ -1,4 +1,4 @@
-import { ARC, CHECK, DUO_EXTRA_MS, FILTER, LOCATE, SCORE, SURVIVE, TIMING } from '../config';
+import { ARC, CHECK, DUO_EXTRA_MS, FILTER, GAITS, LOCATE, SCORE, SURVIVE, TIMING, type Gait } from '../config';
 import { clamp, lerp, mean, pick, range, type Rng } from './math';
 import { shotPoints, survivePoints } from './scoring';
 
@@ -21,6 +21,8 @@ export interface Source {
   nextSoundAt: number;
   everyMs: number;
   sounds: number;
+  /** How it walks. Boots everywhere, except in the last round. */
+  gait: Gait;
   /** Last round only: how close a shot has to be to stop this walker. */
   hitDeg?: number;
 }
@@ -44,7 +46,7 @@ export const PREVIEW_AZ = 13, PREVIEW_DIST = 6.2;
 let ids = 0;
 function makeSource(kind: SourceKind, az: number, dist: number, now: number, rng: Rng, extra: Partial<Source> = {}): Source {
   return {
-    id: ++ids, kind, az, az0: az, dist, drift: 0, speed: 0, bornAt: now, sounds: 0,
+    id: ++ids, kind, az, az0: az, dist, drift: 0, speed: 0, bornAt: now, sounds: 0, gait: 'boots',
     nextSoundAt: now,
     everyMs: kind === 'bell' ? FILTER.bellEveryMs : range(rng, 400, 470),
     ...extra,
@@ -149,7 +151,7 @@ export class CheckRound extends Base {
 
 /**
  * While a round card is up, show and play what is coming, over and over until the player clicks: the bell to ignore next to
- * the footsteps to click, or a walker getting louder and faster as it nears.
+ * the footsteps to click, or walkers getting louder and faster as they near, each with its own way of walking.
  */
 export class Preview extends Base {
   private loop = -1;
@@ -167,6 +169,7 @@ export class Preview extends Base {
     if (loop !== this.loop) {
       this.loop = loop;
       this.sources.forEach((s, i) => { s.nextSoundAt = start + 300 + i * (TIMING.previewMs / 2); });
+      if (this.kind === 'survive') this.sources[0].gait = GAITS[(loop + 1) % GAITS.length]; // the boots are known by now, so a new one goes first
     }
     const s = this.active(now);
     if (this.kind === 'survive') { s.dist = lerp(13, 2.6, clamp(at / (TIMING.previewMs - 700), 0, 1)); s.everyMs = stepEvery(s.dist); }
@@ -259,6 +262,7 @@ export class SurviveRound extends Base {
   errors: number[] = [];
   spawned = 0;
   private nextSpawnAt: number;
+  private gaitAt = 0;
   private lastFireAt = -Infinity;
 
   constructor(readonly startedAt: number, private rng: Rng, private extraMs = 0) { super(); this.nextSpawnAt = startedAt + 300; }
@@ -270,11 +274,19 @@ export class SurviveRound extends Base {
   get pace() { return clamp((this.hits - this.tags * SURVIVE.easeOff) / (SURVIVE.walkers - 1), 0, 1); }
   private get atOnce() { return this.hits + this.tags === 0 ? 1 : SURVIVE.maxAtOnce; }
 
+  /** The next way of walking in turn, skipping any that is out there now: two together never sound alike. */
+  private nextGait(): Gait {
+    let g = GAITS[this.gaitAt++ % GAITS.length];
+    while (this.sources.some((s) => s.gait === g)) g = GAITS[this.gaitAt++ % GAITS.length];
+    return g;
+  }
+
   private spawn(now: number) {
     const k = this.pace;
     const walkMs = lerp(SURVIVE.walkMs[0], SURVIVE.walkMs[1], k) + this.extraMs;
     const az = farFrom([this.aimDeg, ...this.sources.map((s) => s.az)], 30, this.rng);
     this.sources.push(makeSource('walker', az, SURVIVE.startDist, now, this.rng, {
+      gait: this.nextGait(),
       speed: (SURVIVE.startDist - SURVIVE.tagDist) / (walkMs / 1000),
       drift: range(this.rng, -3, 3),
       hitDeg: lerp(SURVIVE.hitDeg[0], SURVIVE.hitDeg[1], k),

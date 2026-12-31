@@ -135,7 +135,7 @@ function startGame(): () => LiveState | null {
       const r = e.event;
       if (r.type === 'sound') sound.play(r.source);
       else if (r.type === 'shot') {
-        const list = r.sources.map((s): Figure => ({ kind: s.kind, az: s.az, dist: s.dist, glow: 1 }));
+        const list = r.sources.map((s): Figure => ({ kind: s.kind, gait: s.gait, az: s.az, dist: s.dist, glow: 1 }));
         sound.hush(); strike(now, 1450, list);
         const q = clamp(1 - Math.abs(r.shot.error) / 40, 0, 1); sound.score(r.shot.timedOut || r.shot.fooled ? 0 : q);
         look = lookBetween(r.shot.aim, r.shot.az);
@@ -145,13 +145,13 @@ function startGame(): () => LiveState | null {
         shotMsg = { aim: session.aimDeg, az: r.source.az, label: 'Got it', good: true, id: ++shotId };
       } else if (r.type === 'check') {
         sound.hush();
-        strike(now, 1150, r.sources.map((s) => ({ kind: s.kind, az: s.az, dist: s.dist, glow: 1 })));
+        strike(now, 1150, r.sources.map((s) => ({ kind: s.kind, gait: s.gait, az: s.az, dist: s.dist, glow: 1 })));
         look = lookBetween(r.aim, r.az); sound.score(r.result === 'pass' || r.result === 'guided' || r.result === 'flipped' ? 1 : 0.5);
         shotMsg = { aim: r.aim, az: r.az, label: r.result === 'pass' || r.result === 'guided' ? 'Got it' : r.result === 'flipped' ? 'Headset was backwards' : 'Other side', good: r.result !== 'retry', id: ++shotId };
         if (r.result === 'flipped') sound.setFlipped(true);
       } else if (r.type === 'hit') {
         // a soft crack only: the next walker is already on the way, and has to be heard
-        strike(now, 380, [{ kind: 'walker', az: r.source.az, dist: r.source.dist, glow: 1 }], false); sound.thunder(false); sound.score(1);
+        strike(now, 380, [{ kind: 'walker', gait: r.source.gait, az: r.source.az, dist: r.source.dist, glow: 1 }], false); sound.thunder(false); sound.score(1);
         pops.push({ az: r.source.az, dist: r.source.dist, label: `+${r.points}`, color: C.mint, at: now });
         shotMsg = { aim: r.aim, az: r.source.az, label: `+${r.points}`, good: true, id: ++shotId };
       } else if (r.type === 'miss') {
@@ -159,7 +159,7 @@ function startGame(): () => LiveState | null {
         pops.push({ az: r.aim, dist: 6, label: 'Nobody there', color: C.white, at: now });
         shotMsg = { aim: r.aim, az: null, label: 'Nobody there', good: false, id: ++shotId };
       } else if (r.type === 'tagged') {
-        strike(now, 450, [{ kind: 'walker', az: r.source.az, dist: 1.9, glow: 1 }], false); sound.tagged();
+        strike(now, 450, [{ kind: 'walker', gait: r.source.gait, az: r.source.az, dist: 1.9, glow: 1 }], false); sound.tagged();
         pops.push({ az: session.aimDeg, dist: 6, label: `They got you  ${r.points}`.replace('-', '−'), color: C.coral, at: now });
         shotMsg = { aim: session.aimDeg, az: r.source.az, label: 'Got you!', good: false, id: ++shotId };
       }
@@ -240,7 +240,7 @@ function startGame(): () => LiveState | null {
     return {
       phase: session.phase, mode: session.mode, round: session.kind, aim: session.aimDeg, score: session.score,
       left: r instanceof SurviveRound ? r.timeLeftMs(now) / 1000 : null,
-      sources: session.sources.map((s) => ({ id: s.id, kind: s.kind, az: s.az, dist: s.dist, sounds: s.sounds })),
+      sources: session.sources.map((s) => ({ id: s.id, kind: s.kind, gait: s.gait, az: s.az, dist: s.dist, sounds: s.sounds })),
       shot: shotMsg,
       card: res ? { avgError: res.hearing.avgError, score: res.total, tier: res.tier, shots: res.hearing.shots.map((s) => ({ aim: s.aim, az: s.az })) } : null,
       at: Date.now(),
@@ -266,7 +266,7 @@ function startGame(): () => LiveState | null {
 
     // fog, lightning and camera
     const meeting = session.phase === 'check' && session.check?.phase === 'meet', card = session.phase === 'intro' ? session.preview : null, shown = meeting || !!card;
-    if (shown) { clearUntil = now + 30; clearFor = session.sources.map((s): Figure => ({ kind: s.kind, az: s.az, dist: s.dist, glow: !card || card.active(now) === s ? 1 : 0.3 })); }
+    if (shown) { clearUntil = now + 30; clearFor = session.sources.map((s): Figure => ({ kind: s.kind, gait: s.gait, az: s.az, dist: s.dist, glow: !card || card.active(now) === s ? 1 : 0.3 })); }
     const open = now < clearUntil;
     if (session.phase === 'attract') {
       if (now > nextStrike) { nextStrike = now + 6500; strike(now, 1500, [{ kind: 'walker', az: -21, dist: 5.2, glow: 1 }, { kind: 'walker', az: 24, dist: 6.5, glow: 1 }, { kind: 'walker', az: 5, dist: 11, glow: 0.9 }], false); }

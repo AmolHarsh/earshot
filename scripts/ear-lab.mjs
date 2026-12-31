@@ -18,9 +18,10 @@ await withChrome(async ({ open }) => {
   const near = cues.filter((c) => Math.abs(c.az) <= 60);
   const ordered = near.every((c, i) => i === 0 || (c.itdUs > near[i - 1].itdUs && c.ildDb >= near[i - 1].ildDb - 0.3));
   const bot = await page.eval('lab.blindBot(40, 3)');
-  const far = await page.eval('lab.blindBot(40, 3, 14)');
-  console.log('blind bot, farthest walkers', JSON.stringify(far));
-  const clear = ordered && [bot, far].every((b) => b.medianDeg <= 2 && b.worstDeg <= 5);
+  // every way of walking, from as far away as they get
+  const far = [];
+  for (const gait of ['boots', 'light', 'heavy']) { far.push(await page.eval(`lab.blindBot(40, 3, 14, '${gait}')`)); console.log('blind bot, farthest walkers', JSON.stringify(far.at(-1))); }
+  const clear = ordered && [bot, ...far].every((b) => b.medianDeg <= 2 && b.worstDeg <= 5);
   console.log(clear ? 'PASS: every direction sounds different, and a player with no eyes finds the walkers' : 'FAIL: direction is not clear enough');
   // The farthest step must stay easy to hear next to the nearest, and a bell must not drown the step it rings over.
   const near4 = loud.steps.find((x) => x.m === 4).db, spread = loud.steps[0].db - loud.steps.at(-1).db;

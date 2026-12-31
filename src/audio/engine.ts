@@ -1,4 +1,4 @@
-import { SOUND } from '../config';
+import { GAITS, SOUND, type Gait } from '../config';
 import type { Source } from '../core/rounds';
 import { bell, footstep } from './synth';
 
@@ -27,7 +27,7 @@ export class Engine {
   private limiter!: DynamicsCompressorNode;
   private windGain!: GainNode;
   private voices: Voice[] = [];
-  private steps: AudioBuffer[] = [];
+  private steps = {} as Record<Gait, AudioBuffer[]>;
   private bells: AudioBuffer[] = [];
   private noise!: AudioBuffer;
   private yaw = 0;
@@ -43,7 +43,7 @@ export class Engine {
     if (typeof AudioContext === 'undefined') return;
     const c = this.ctx = new AudioContext({ latencyHint: 'interactive' });
     const toBuffer = (d: Float32Array) => { const b = c.createBuffer(1, d.length, c.sampleRate); b.copyToChannel(d as Float32Array<ArrayBuffer>, 0); return b; };
-    this.steps = Array.from({ length: STEP_VARIANTS }, (_, i) => toBuffer(footstep(c.sampleRate, 11 + i)));
+    for (const g of GAITS) this.steps[g] = Array.from({ length: STEP_VARIANTS }, (_, i) => toBuffer(footstep(c.sampleRate, 11 + i, g)));
     this.bells = Array.from({ length: BELL_VARIANTS }, (_, i) => toBuffer(bell(c.sampleRate, 5 + i)));
     const nd = new Float32Array(c.sampleRate * 4);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
@@ -120,7 +120,7 @@ export class Engine {
     v.lastAt = c.currentTime;
     if (s.kind === 'bell') v.gain.gain.setValueAtTime(bellLevel(s.sounds), c.currentTime);
     const src = c.createBufferSource();
-    src.buffer = s.kind === 'bell' ? this.bells[s.id % BELL_VARIANTS] : this.steps[(s.sounds + Math.abs(s.id) * 3) % STEP_VARIANTS];
+    src.buffer = s.kind === 'bell' ? this.bells[s.id % BELL_VARIANTS] : this.steps[s.gait][(s.sounds + Math.abs(s.id) * 3) % STEP_VARIANTS];
     src.playbackRate.value = s.kind === 'bell' ? 1 : s.sounds % 2 ? 1.04 : 0.97;
     src.connect(v.gain);
     if (finalTestStep) src.onended = () => {
@@ -150,7 +150,7 @@ export class Engine {
     v.testBypass = true;
     this.place(v, true);
     for (let sounds = 0; sounds < 3; sounds++) {
-      this.testSteps.push(this.playAt({ id, kind: 'walker', az: this.yaw + az, az0: az, dist: 5, drift: 0, speed: 0, bornAt: 0, nextSoundAt: 0, everyMs: 0, sounds }, c.currentTime + sounds * 0.42, sounds === 2));
+      this.testSteps.push(this.playAt({ id, kind: 'walker', az: this.yaw + az, az0: az, dist: 5, drift: 0, speed: 0, bornAt: 0, nextSoundAt: 0, everyMs: 0, sounds, gait: 'boots' }, c.currentTime + sounds * 0.42, sounds === 2));
     }
   }
   private restoreVoice(v: Voice) {

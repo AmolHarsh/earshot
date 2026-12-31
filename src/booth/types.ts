@@ -1,4 +1,5 @@
 import type { Mode, Phase } from '../core/session';
+import type { Gait } from '../config';
 import type { RoundKind, SourceKind } from '../core/rounds';
 export type { Mode };
 
@@ -35,7 +36,7 @@ export interface LiveState {
   score: number;
   /** Seconds left in the round that has a clock, or null. */
   left: number | null;
-  sources: { id: number; kind: SourceKind; az: number; dist: number; sounds: number }[];
+  sources: { id: number; kind: SourceKind; az: number; dist: number; sounds: number; gait: Gait }[];
   /** The latest shot, kept while it is being shown. */
   shot: { aim: number; az: number | null; label: string; good: boolean; id: number } | null;
   /** Finished run, for the crowd's result card. */

@@ -1,4 +1,4 @@
-import { ARC, CHECK, FILTER, LOCATE, SOUND, SURVIVE, TIMING } from '../src/config';
+import { ARC, CHECK, FILTER, GAITS, LOCATE, SOUND, SURVIVE, TIMING } from '../src/config';
 import { bellLevel } from '../src/audio/engine';
 import { bell, footstep } from '../src/audio/synth';
 import { makeRng } from '../src/core/math';
@@ -200,6 +200,31 @@ describe('They’re coming', () => {
     expect(fifth.hitDeg!).toBeLessThan(first.hitDeg!);
     run(r, t, () => r.tags === 1);
     expect(r.pace).toBeLessThan(pace);
+  });
+  it('never sends two walkers who sound alike at the same time, and lets a good player meet every kind', () => {
+    let pairs = 0;
+    for (let seed = 0; seed < 60; seed++) {
+      const r = new SurviveRound(0, makeRng(seed)), met = new Set<string>(), rng = makeRng(seed + 900);
+      let t = 0, wait = 0;
+      while (!r.done) {
+        r.update(t += 1000 / 60); r.events.length = 0;
+        for (const s of r.sources) met.add(s.gait);
+        if (r.sources.length > 1) { pairs++; expect(new Set(r.sources.map((s) => s.gait)).size).toBe(r.sources.length); }
+        // stop either of the two, so walkers leave in every possible order
+        if (r.sources.length && t > wait) { const s = r.sources[Math.floor(rng() * r.sources.length)]; r.aim(s.az); r.fire(t); wait = t + 900 + rng() * 2500; }
+      }
+      expect(met.size).toBe(GAITS.length);
+    }
+    expect(pairs).toBeGreaterThan(1000);
+  });
+  it('plays a new way of walking first on its card, then the others', () => {
+    const p = new Preview('survive', 0, makeRng(1)), heard: string[] = [];
+    run(p, 0, (t) => { for (const e of p.events.splice(0)) if (e.type === 'sound' && heard.at(-1) !== e.source.gait) heard.push(e.source.gait); return t > TIMING.previewMs * 3 - 50; });
+    expect(heard).toEqual(['light', 'heavy', 'boots']);
+  });
+  it('keeps the same boots in the practice and the first two rounds', () => {
+    for (const kind of ['locate', 'filter'] as const) { const r = new ShotRound(kind, 0, makeRng(2)); run(r, 0, () => { for (const s of r.sources) expect(s.gait).toBe('boots'); return r.done; }); }
+    expect(new CheckRound(0, makeRng(2)).sources[0].gait).toBe('boots');
   });
   it('makes steps come faster as a walker gets closer, so fast really does mean close', () => {
     expect(stepEvery(SURVIVE.tagDist)).toBeLessThan(stepEvery(6)); expect(stepEvery(6)).toBeLessThan(stepEvery(SURVIVE.startDist));

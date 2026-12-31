@@ -23,7 +23,7 @@ export interface Pop { az: number; dist: number; label: string; color: string; a
 export const ROUND_TEXT: Record<RoundKind, { title: string; line: string; more: string }> = {
   locate: { title: 'Find them', line: 'One at a time. Turn to the footsteps and shoot.', more: 'Keep your eyes open: lightning shows how close you were.' },
   filter: { title: 'Ignore the bell', line: 'Now a bell rings too. Shoot only at the footsteps.', more: '' },
-  survive: { title: 'They’re coming', line: 'Turn and shoot before they reach you.', more: 'Louder and faster means closer. Closest first.' },
+  survive: { title: 'They’re coming', line: 'Turn and shoot before they reach you.', more: 'Each one walks differently. Louder and faster means closer.' },
 };
 export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 export function shotWord(s: Shot): string {

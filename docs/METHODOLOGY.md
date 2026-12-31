@@ -21,6 +21,7 @@ Take away the player's eyes and give them to the crowd. The player hears footste
 | The headset check is part of playing | It finds a swapped headset, the one mistake that would ruin the whole run. |
 | One headline number, in degrees | "My ears miss by 6°" is easy to say and easy to beat. |
 | A caller mode | Halls are loud, and not everyone can hear the footsteps. With a friend calling the hour, the same game becomes a test of clear communication. |
+| Two walkers at once never sound alike | With the same steps coming from two sides, you cannot tell which is which. Boots, a light tap and a heavy dragging foot are easy to tell apart, and equally loud, so loudness still means distance. |
 | Speed only pays if you are accurate | Otherwise fast guessing beats listening. |
 | Directions are planned, not random | Every player gets two walkers on each side per round, always switching sides, so the leaderboard rewards hearing and not luck. |
 
@@ -56,7 +57,7 @@ The second player had never seen the game, and says their hearing is excellent. 
 | By the last round they were guessing the instructions | Round titles left after three seconds | They stay until you click, and play what is coming |
 | They could not hear the footsteps in the last round | Walkers started 15 dB quieter than a close one, and loud thunder after every hit covered the next steps | The farthest step is now 9 dB below the nearest, and the thunder in that round is short and soft |
 
-One more thing turned up on the way. The last round said that fast steps mean close, but the steps never sped up. Now they do.
+Two more things changed on the way. The last round said that fast steps mean close, but the steps never sped up. Now they do. And two walkers coming at once used to sound the same. Now each has its own way of walking.
 
 I had tested that you can hear *where* a step is, and never whether it was loud enough. `npm run ears` now checks both.
 
